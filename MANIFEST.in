@@ -1,2 +1,2 @@
-global-exclude *.pyc
-
+recursive-include tgext/altcha/public *
+global-exclude *.py[cod]
