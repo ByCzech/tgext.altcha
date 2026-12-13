@@ -5,6 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = 'tgext.altcha'
 version = "0.0.1"
+requires-python = ">=3.10"
 description = "ALTCHA proof-of-work CAPTCHA integration for TurboGears2 with replay protection and ToscaWidgets2 support."
 readme = { file = "README.rst", content-type = "text/x-rst" }
 classifiers = []  # Get strings from http://pypi.python.org/pypi?%3Aaction=list_classifiers
