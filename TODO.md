@@ -2,7 +2,8 @@
 
 This checklist records the agreed scope, implementation order and outstanding
 verification. Update it as work is completed. The current tree is a development
-skeleton with an internal PoW adapter, not yet a usable CAPTCHA integration.
+skeleton with an internal PoW service and Beaker replay backend, not yet
+an initialized TG2 CAPTCHA integration.
 
 ## Agreed baseline and design
 
@@ -97,51 +98,54 @@ skeleton with an internal PoW adapter, not yet a usable CAPTCHA integration.
 
 ## 3. Server service and results
 
-- [ ] Implement the internal per-application service and the two public
-  operations, using the same validation path for every consumer.
-- [ ] Use mandatory authenticated expiration (default 180 seconds) and
-  optional signed context via the upstream `data` field. Context supplied by
-  the client is not authorization; expected context must come from trusted
-  server-side application logic. Do not put secrets in metadata.
-- [ ] Issue challenges without reading or writing replay storage. Authenticate
-  and verify proof and expected context before attempting consumption.
-- [ ] Design stable structured validation results, including success and
-  missing/invalid payload, invalid signature/solution, expiry, mismatched
-  context, duplicate use, invalid/unsupported parameters and storage failure.
-  Never report unauthenticated metadata as trusted or diagnose a duplicate
-  without evidence. Mismatched context should not consume the challenge.
-- [ ] Recheck expiry during consumption and only report success after an
-  atomic, successful storage write. A later application error or rollback
-  must not revive the challenge. Do not leak secrets, payloads or sensitive
-  diagnostics to untrusted clients.
+- [x] Implement the internal service with a common verification and replay
+  consumption path for every future consumer.
+- [x] Use mandatory authenticated expiry (default 180 seconds) and optional
+  signed context via the upstream `data` field. Expected context is a
+  trusted server-side value: None means no requirement; a dictionary
+  requires an exact match (JSON booleans are distinct from numbers).
+  Context supplied by the client is not authorization.
+- [x] Issue challenges without reading or writing replay storage.
+  Authenticate and verify proof and context before consumption.
+- [x] Return structured validation results with stable reasons for missing
+  or invalid payload, invalid signature/solution, expiry, unsupported
+  algorithm/parameters, context mismatch, duplicate use and storage failure.
+  Expose metadata only after successful cryptographic proof verification.
+  Mismatched context does not consume the challenge.
+- [x] Report success only after atomic replay consumption completes.
+  Application rollback cannot revive the challenge.
+- [ ] Bind the service to the standard TG2 application lifecycle and provide
+  the two package-level public operations. Verify correct behavior for
+  unavailable/unconfigured service, multiple applications and real requests.
 
 ## 4. Replay storage contract and Beaker file backend
 
-- [ ] Define a small replaceable storage API (conceptually
-  `consume(challenge_id, expires_at)`). Choose an identifier representing
-  the authenticated challenge or computation, not the raw Base64 payload.
-  Distinguish duplicate, expired and failed storage operations.
-- [ ] Build the Beaker file adapter on FileNamespaceManager and its exclusive
-  namespace lock. Address the namespace-based synchronizer registry across
-  application directories; use the same lock and evidence for all workers
-  of one app. Do expensive PoW checks outside the lock.
-- [ ] Strictly handle reads, writes, locking, corrupt files and failed atomic
-  replacement. Distinguish legitimate empty storage initialization from
-  access errors; do not let Beaker's cache-oriented error handling discard
-  evidence silently.
-- [ ] Retain each consumed challenge until it can no longer be verified,
-  accounting for timestamp precision, TTL rounding, clock differences
-  and cleanup races. Recheck expiration under the lock. Perform opportunistic
-  cleanup (initial interval candidate 60 seconds), coordinated between workers;
-  no cron or background thread.
-- [ ] Provide a configurable private app-specific storage directory, including
-  tmpfs options. Require appropriate permissions (Beaker uses pickle).
-  Document the limits of local file storage across hosts, worker recycling,
-  complete storage loss/restarts and the accepted short-lived replay risk.
-- [ ] Test duplicate submissions in threads and processes (including alternate
-  payload representations), expiration boundaries, cleanup, corrupted data,
-  permissions, write/lock failures and interrupted writes. Qualify under
-  real uWSGI workers, Gevent/monkey patching and cheaper with the user.
+- [x] Define `consume(challenge_id, expires_at)` with explicit consumed,
+  already used and expired results, and StorageError for failures.
+  Use the authenticated challenge signature as the stable identity.
+- [x] Use Beaker FileNamespaceManager's exclusive namespace lock and atomic
+  file replacement. Qualify namespace identifiers by the canonical private
+  storage directory to avoid sharing a synchronizer between different apps.
+  Compute PoW outside the storage lock; reject any in-process mutex fallback.
+- [x] Strictly read and validate the namespace, preserving evidence on
+  missing/corrupted data and access errors during normal consumption.
+  Initialize absent evidence only on startup; never silently discard
+  unreadable existing data. Handle lock, write and release errors fail closed.
+- [x] Retain entries until signed absolute expiration and recheck expiry
+  under the lock and after writing. Coordinate opportunistic cleanup using
+  the last cleanup timestamp persisted in the namespace. Reject wall-clock
+  rollback across that timestamp to avoid reviving cleaned-up proofs.
+- [x] Provide replay directory and cleanup interval settings
+  (`altcha.storage_dir`, `altcha.storage_cleanup_interval`, default 60
+  seconds). Require an application-owned private directory. Document tmpfs,
+  POSIX locking, shared local storage and the accepted complete-loss risk
+  in `docs/replay-storage.md`.
+- [x] Test local thread/process contention, inherited pre-fork storage,
+  storage separation, serialization-independent identity, expiry during
+  contention and writing, cleanup, corrupted/missing evidence, permissions,
+  lock/write/release failures and worker termination before atomic replace.
+- [ ] Qualify under real uWSGI workers, Gevent/monkey patching and cheaper
+  with the user. Recheck platform and filesystem constraints.
 
 ## 5. TG2 integration and HTTP endpoint
 
@@ -247,8 +251,13 @@ custom cryptographic algorithms.
   and tw2.forms 2.2.6, both importable. Both installations passed pip check.
 - The internal PoW adapter and settings regression suite passed (24 tests)
   on Python 3.13.5 using upstream `altcha` 2.5.0, including a Node.js test
-  against the unchanged vendored PBKDF2 worker. Browser end-to-end checks,
-  real TG2 initialization, full storage and deployment tests remain outstanding.
+  against the unchanged vendored PBKDF2 worker.
+- The suite expanded to 59 passing tests on Python 3.13.5 with Beaker 1.13.0
+  and upstream altcha 2.5.0. Local threaded and multiprocess storage tests
+  each accepted one of 64 competing uses; pre-fork inheritance, lock wait,
+  interrupted writes and service-level replay/context handling also passed.
+  Browser end-to-end checks, real TG2 initialization and production worker
+  deployment tests remain outstanding.
 
 ## Development workflow
 
