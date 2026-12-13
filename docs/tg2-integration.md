@@ -67,13 +67,47 @@ challenge_url = plug_url(
     "tgext.altcha", "/challenge",
     params={"context": json.dumps(context, separators=(",", ":"))},
 )
-widget_js_url = url("/_pluggable/tgext.altcha/js/altcha/main/altcha.min.js")
+widget_js_url = url("/_pluggable/tgext.altcha/js/altcha-form.js")
 ```
 
-Use the generated challenge URL as the upstream widget's challenge URL and
-the generated JavaScript URL to load its module locally. The normal
-pluggable static middleware also provides the vendored workers, translations
-and external CSS assets under the same resource prefix.
+In an ordinary HTML template, render the generated URLs using the template
+engine's normal HTML escaping (the example uses illustrative literal URLs):
+
+```html
+<script type="module" src="/_pluggable/tgext.altcha/js/altcha-form.js"></script>
+<form method="post" action="/contact">
+    <textarea name="message"></textarea>
+    <altcha-widget name="altcha"
+                   challenge="/altcha/challenge?context=%7B%22purpose%22%3A%22contact%22%7D"
+                   data-tgext-altcha="true"></altcha-widget>
+    <button type="submit">Send</button>
+</form>
+```
+
+The upstream v3 widget uses `challenge`, not the older `challengeurl`
+attribute. The integration module loads the unchanged multilingual widget,
+and the normal pluggable static middleware provides the vendored workers,
+translations and external CSS assets under the same resource prefix.
+No third-party CDN or separate JavaScript API is required.
+
+Omit mode attributes to keep the upstream defaults (manual checkbox).
+Set `auto="onsubmit"` for automatic verification on form submission; add
+`display="invisible"` for the invisible mode. The integration's
+`data-tgext-altcha` marker opts a widget into resetting expired proofs:
+the handler calls the upstream `reset()` on expiry to restore the
+unverified state, clears the old payload and leaves other form inputs alone.
+It does not issue or solve another challenge in the background. The next
+checkbox click or on-submit attempt obtains a fresh challenge. This
+addresses the upstream on-submit handler's UNVERIFIED-only check.
+
+The consumer verifies the submitted field's value (`altcha` in this
+example). On validation failure render a fresh widget, never repopulate a
+submitted proof. For AJAX forms, use a fresh widget or call its upstream
+`reset()` after the request has consumed a proof, including when subsequent
+application validation failed. Use ordinary framework form handling to
+preserve eligible fields; passwords and file uploads need special care.
+The optional [TW2 integration](tw2-integration.md) provides the field,
+validator and module resource automatically.
 
 The optional `context` query parameter is one JSON object. The endpoint
 validates its bounded flat scalar values and signs them in the challenge
@@ -86,8 +120,10 @@ from its own controller instead.
 The 3.9.0 widget's payload Base64 encoding currently requires ASCII text in
 signed metadata. Other form fields are not subject to this restriction.
 The widget requires a secure context; use HTTPS (or an appropriately trusted
-localhost origin for development). Actual browser, CSP and expiration
-refresh behavior are still to be qualified.
+localhost origin for development). Ordinary HTTP on an intranet host is not a substitute for HTTPS. Actual
+browser and CSP qualification remains outstanding; the vendored widget uses
+inline styling and blob workers, so do not assume an unmodified strict CSP
+will work.
 
 ## Verify a form in the consumer
 
@@ -127,8 +163,9 @@ startup errors rather than implicit unavailability.
 
 The integration was exercised under Python 3.13.5, TG2 2.5.0,
 tgext.pluggable 0.8.5 and Beaker 1.13.0, with the TW2 distributions absent
-and subsequently installed. Actual TW2 widget/middleware integration and
-production uWSGI/Gevent deployment are separate qualification tasks.
+and subsequently installed. Actual WSGI tests also cover TW2 widget and
+validator integration; browser tests and production uWSGI/Gevent deployment
+remain separate qualification tasks.
 
 In tgext.pluggable 0.8.5, controller adapter hooks are process-wide and may
 attach previous mounts to another application's controller tree. ALTCHA

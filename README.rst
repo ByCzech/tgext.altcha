@@ -19,8 +19,9 @@ The optional TW2 dependency set can be installed with::
 
     pip install '.[tw2]'
 
-The TW2 field and validator are not implemented yet. The core service and
-ordinary HTML integration do not require TW2.
+The optional ``tgext.altcha.widgets.AltchaField`` and
+``tgext.altcha.validators.AltchaValidator`` integrate with ToscaWidgets2.
+The core service and ordinary HTML integration do not require TW2.
 
 Activation
 ----------
@@ -39,9 +40,10 @@ Use the package-level Python API in the host application::
 
     from tgext.altcha import create_challenge, verify_solution
 
-For details see `TG2 integration <docs/tg2-integration.md>`_ and
+For details see `TG2 and HTML integration <docs/tg2-integration.md>`_,
+`TW2 integration <docs/tw2-integration.md>`_ and
 `Replay storage <docs/replay-storage.md>`_.
 
 The project is still under development; production difficulty defaults,
-browser end-to-end tests, TW2 integration and deployment qualification
+browser end-to-end tests and deployment qualification
 remain outstanding.
