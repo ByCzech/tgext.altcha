@@ -17,12 +17,13 @@ def installed(name):
 
 @unittest.skipUnless(installed("tw2.core") and installed("tw2.forms"), "TW2 is optional")
 class TW2WSGITests(unittest.TestCase):
-    def run_engine(self, engine, package=None):
+    def run_engine(self, engine, package=None, csp=False):
         if not installed(package or engine):
             self.skipTest("optional template engine not installed")
         root = Path(__file__).resolve().parent.parent
         result = subprocess.run(
-            [sys.executable, str(root / "tests/tw2_integration_scenarios.py"), engine],
+            [sys.executable, str(root / "tests/tw2_integration_scenarios.py"), engine] +
+            (["--csp"] if csp else []),
             cwd=root, env={**os.environ, "PYTHONPATH": str(root)},
             capture_output=True, text=True, timeout=30,
         )
@@ -30,6 +31,9 @@ class TW2WSGITests(unittest.TestCase):
 
     def test_kajiki(self):
         self.run_engine("kajiki")
+
+    def test_kajiki_csp_fixture(self):
+        self.run_engine("kajiki", csp=True)
 
     def test_genshi(self):
         self.run_engine("genshi")

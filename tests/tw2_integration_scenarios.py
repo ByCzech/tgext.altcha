@@ -4,6 +4,7 @@ import importlib
 from html import escape
 from html.parser import HTMLParser
 import json
+import secrets
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
@@ -39,6 +40,10 @@ class OtherForm(ListForm):
 class ToolsController(TGController):
     pass
 
+def head():
+    nonce = request.environ.get("altcha.test_csp_nonce")
+    return ('<head><meta name="csp-nonce" content="' + escape(nonce, quote=True) + '">') if nonce else "<head>"
+
 class RootController(TGController):
     tools = ToolsController()
 
@@ -47,7 +52,7 @@ class RootController(TGController):
         return self._render()
 
     def _render(self):
-        return ("<html><head></head><body>" +
+        return ("<html>" + head() + "</head><body>" +
                 str(ContactForm.display(action=url("/contact"))) +
                 str(OtherForm.display(action=url("/other"))) +
                 "</body></html>")
@@ -74,7 +79,7 @@ class RootController(TGController):
         if mode == "invisible":
             attrs += ' display="invisible"'
         script = url("/_pluggable/tgext.altcha/js/altcha-form.js")
-        return ("<html><head><script type='module' src='" + escape(script, quote=True) +
+        return ("<html>" + head() + "<script type='module' src='" + escape(script, quote=True) +
                 "'></script></head><body><form method='post'>"
                 "<input name='message' value='hello'>"
                 "<altcha-widget name='altcha' data-tgext-altcha='true' challenge='" +
@@ -83,7 +88,7 @@ class RootController(TGController):
 '''
 
 
-def make_app(root, engine="kajiki", ttl=180, mount="tools.captcha"):
+def make_app(root, engine="kajiki", ttl=180, mount="tools.captcha", csp=False):
     name = "tw2_fixture"
     package = root / name
     (package / "controllers").mkdir(parents=True)
@@ -102,8 +107,25 @@ def make_app(root, engine="kajiki", ttl=180, mount="tools.captcha"):
         "altcha.challenge_ttl": ttl,
     })
     plug(config, "tgext.altcha", appid=mount)
-    return config.make_wsgi_app(wrap_app=lambda app: twc.make_middleware(
+    app = config.make_wsgi_app(wrap_app=lambda app: twc.make_middleware(
         app, preferred_rendering_engines=[engine], default_engine=engine))
+    if not csp:
+        return app
+
+    # Test-only CSP middleware. The main bundle supports a style nonce via
+    # meta[name=csp-nonce]; its embedded workers use blob: URLs.
+    def with_csp(environ, start_response):
+        nonce = secrets.token_urlsafe(24)
+        environ["altcha.test_csp_nonce"] = nonce
+        policy = ("default-src 'none'; script-src 'self'; "
+                  f"style-src 'self' 'nonce-{nonce}'; worker-src blob:; "
+                  "connect-src 'self'; img-src 'self' data:; font-src 'self'; "
+                  "base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+        def start_with_csp(status, headers, exc_info=None):
+            return start_response(status, headers + [("Content-Security-Policy", policy)], exc_info)
+        return app(environ, start_with_csp)
+
+    return with_csp
 
 
 class Page(HTMLParser):
@@ -112,6 +134,7 @@ class Page(HTMLParser):
         self.widgets = []
         self.scripts = []
         self.inputs = []
+        self.meta = []
         self.feed(html)
 
     def handle_starttag(self, tag, attrs):
@@ -121,18 +144,29 @@ class Page(HTMLParser):
             self.scripts.append(dict(attrs))
         elif tag == "input":
             self.inputs.append(dict(attrs))
+        elif tag == "meta":
+            self.meta.append(dict(attrs))
 
     def handle_startendtag(self, tag, attrs):
         assert tag != "altcha-widget", "custom element must not be self-closing"
         self.handle_starttag(tag, attrs)
 
 
-def check_app(root, engine):
-    app = make_app(root, engine=engine)
+def check_app(root, engine, csp=False):
+    app = make_app(root, engine=engine, csp=csp)
     prefix = "/reverse/proxy"
     response = request(app, "/", prefix=prefix)
     assert response.status_int == 200, response.text
     page = Page(response.text)
+    if csp:
+        policy = response.headers["Content-Security-Policy"]
+        nonce, = [m["content"] for m in page.meta if m.get("name") == "csp-nonce"]
+        assert f"'nonce-{nonce}'" in policy and "worker-src blob:" in policy
+        assert "'unsafe-inline'" not in policy and "'unsafe-eval'" not in policy
+        second = request(app, "/", prefix=prefix)
+        next_nonce, = [m["content"] for m in Page(second.text).meta if m.get("name") == "csp-nonce"]
+        assert next_nonce != nonce
+        assert f"'nonce-{next_nonce}'" in second.headers["Content-Security-Policy"]
     assert len(page.widgets) == 2, response.text
     contact, other = page.widgets
     for widget, name in zip(page.widgets, ("contact", "other")):
@@ -190,4 +224,4 @@ def check_app(root, engine):
 
 if __name__ == "__main__":
     with TemporaryDirectory(prefix="altcha-tw2-") as root:
-        check_app(Path(root), sys.argv[1])
+        check_app(Path(root), sys.argv[1], csp="--csp" in sys.argv[2:])

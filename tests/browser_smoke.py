@@ -4,6 +4,7 @@ Run from the source tree with PYTHONPATH=. python3 tests/browser_smoke.py.
 The fixture is private, loopback-only and deliberately uses trivial PoW cost.
 """
 
+import argparse
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -35,8 +36,18 @@ def result(page, expected):
     assert page.locator("#result").inner_text() == expected
 
 
-def check_browser(page, base):
+def check_browser(page, base, csp=False):
     errors = []
+    violations = []
+    if csp:
+        page.expose_function("recordCspViolation", lambda violation: violations.append(violation))
+        page.add_init_script("""
+            document.addEventListener("securitypolicyviolation", event => {
+                window.recordCspViolation({
+                    directive: event.violatedDirective, blocked: event.blockedURI,
+                });
+            });
+        """)
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.goto(base + "/plain?mode=manual")
     ready(page)
@@ -94,27 +105,35 @@ def check_browser(page, base):
     assert "Alice" in page.locator("#result").inner_text()
     assert '"captcha"' not in page.locator("#result").inner_text()
     assert not errors, errors
+    assert not violations, violations
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--engine", choices=("chromium", "firefox", "webkit"),
+                        default="chromium")
+    parser.add_argument("--csp", action="store_true", help="enforce candidate CSP and record violations")
+    parser.add_argument("--executable", help="optional browser executable path")
+    args = parser.parse_args()
+    executable = args.executable
+    if args.engine == "chromium" and executable is None:
+        executable = os.environ.get("ALTCHA_CHROMIUM_EXECUTABLE")
     with TemporaryDirectory(prefix="altcha-browser-") as root:
-        app = make_app(Path(root), ttl=8)
+        app = make_app(Path(root), ttl=8, csp=args.csp)
         with make_server("127.0.0.1", 0, app) as server:
             thread = Thread(target=server.serve_forever, daemon=True)
             thread.start()
             try:
                 with sync_playwright() as playwright:
-                    browser = playwright.chromium.launch(
-                        executable_path=os.environ.get("ALTCHA_CHROMIUM_EXECUTABLE"),
-                    )
+                    browser = getattr(playwright, args.engine).launch(executable_path=executable)
                     try:
-                        check_browser(browser.new_page(), f"http://localhost:{server.server_port}")
+                        check_browser(browser.new_page(), f"http://localhost:{server.server_port}", csp=args.csp)
                     finally:
                         browser.close()
             finally:
                 server.shutdown()
                 thread.join()
-    print("ALTCHA browser smoke test passed")
+    print(f"ALTCHA browser smoke test passed: {args.engine}, CSP={args.csp}")
 
 
 if __name__ == "__main__":
