@@ -1,0 +1,240 @@
+# tgext.altcha development plan
+
+This checklist records the agreed scope, implementation order and outstanding
+verification. Update it as work is completed. The current tree is a development
+skeleton, not a usable CAPTCHA integration.
+
+## Agreed baseline and design
+
+- One distribution, `tgext.altcha`, for TurboGears2 and its pluggables:
+  ordinary HTML forms, optional TW2 integration, AJAX and custom HTTP clients.
+- Python 3 only, with a declared minimum of 3.10; develop and qualify on Python
+  3.13, primarily Debian 13 (Trixie). Verify the lower supported Python versions.
+  Python 2.7 and any temporary PoW v1 solution for legacy deployments are
+  separate projects, not compatibility layers in this package.
+- TurboGears2 >= 2.5.0 and tgext.pluggable >= 0.8.5. Prefer their standard
+  configuration, lifecycle, URL generation, and resource facilities. Use
+  `tgext.pluggable.plugged()` to detect whether the component is plugged.
+- Public server API: `create_challenge()` and `verify_solution()`. Keep service
+  instance access internal; associate state with the current TG2 application.
+  Do not expose redundant initialization or service accessor APIs.
+- ALTCHA PoW v2 only: use the upstream Python `altcha` library (baseline 2.5.0)
+  without maintaining a parallel cryptographic implementation. No Sentinel.
+- Start with deterministic PBKDF2/SHA-256 (default), SHA-384 and SHA-512.
+  Difficulty and counter range are configurable; determine useful defaults
+  from measurements rather than illustrative upstream values.
+- Use the vendored, security-maintained upstream widget: ALTCHA 3.9.0,
+  commit 9139b1d851633ee942743789724d8b849df6fc44, with local resources.
+  Preserve upstream widget defaults unless explicitly overridden for integration.
+- Mandatory signed expiration; default challenge TTL 180 seconds. Optional
+  signed application context. Issue dynamically without recording issued
+  challenges; consume verified challenges atomically before reporting success.
+- Replay storage: Beaker file (baseline 1.13.0) for the first release, then
+  Redis/KeyDB, then optional uWSGI native cache. Fail closed; no silent fallback.
+- TW2 is an optional `tw2` installation extra, with the field and validator in
+  this distribution. No mandatory SQLAlchemy, Redis, uWSGI or TW2.
+- Distribute via pip and Debian source/binary packages. Project code is
+  LGPL-3.0-or-later; retain third-party licenses and provenance. Alternative
+  commercial licensing is a separate arrangement.
+
+## 1. Foundation and packaging
+
+- [x] Establish the supplied Git skeleton as the shared starting point.
+- [x] Correct `project.keywords` and use a native PEP 420 `tgext` namespace.
+- [x] Declare the Python version, core dependencies and optional TW2 extra.
+- [x] Remove the skeleton's demonstration logging and request wrapper.
+- [x] Select the upstream PoW implementation and remove the legacy Python
+  compatibility requirement.
+- [ ] Keep Python metadata and README accurate as the implementation develops.
+- [x] Build the foundation wheel and source distribution; verify metadata,
+  vendored resources and installations with and without the TW2 extra in
+  Python 3.13.5 / setuptools 78.1.1.
+- [ ] Qualify the completed package on supported Python versions and actual
+  Debian package versions; repeat the artifact and installation tests as new
+  modules and resources are added. Account for tgext.pluggable 0.8.5's
+  dependency on `pkg_resources` when testing newer setuptools versions.
+- [ ] Audit vendored JavaScript, worker, WASM and runtime dependency licenses
+  (including notices for bundled components); retain originals and provenance.
+  Consider contribution/licensing terms that allow alternative licensing.
+
+## 2. Configuration and PoW adapter
+
+- [ ] Define and validate `altcha.*` configuration, including mandatory non-empty
+  HMAC secret without a public default, algorithm allowlist, cost, counter
+  range, positive TTL, and bounded input and metadata sizes. Use TG2's standard
+  configuration facilities; distinguish configuration failure from an
+  unconfigured consumer.
+- [ ] Wrap upstream PoW v2 challenge generation and validation. Require secure
+  randomness, signed parameters and expiration, and constant-time signature
+  comparisons. Do not introduce custom crypto or v1 compatibility.
+- [ ] Strictly validate payload encoding, JSON structure, primitive types,
+  allowed algorithms and parameter ranges before expensive work. Reject
+  malformed or oversized input, missing/invalid signatures, missing expiry
+  and invalid solutions. Enforce safe key prefix lengths even for signed
+  deterministic challenges. Use the upstream fast verification path only
+  if its security and assumptions are verified.
+- [ ] Test against upstream vectors and regressions, including GHSA-6gvq-jcmp-8959
+  (signature binding/replay) and GHSA-rx38-p542-v527 (v2 key prefix enforcement);
+  include all three PBKDF2 algorithms and verify Python/JavaScript
+  interoperability.
+
+## 3. Server service and results
+
+- [ ] Implement the internal per-application service and the two public
+  operations, using the same validation path for every consumer.
+- [ ] Use mandatory authenticated expiration (default 180 seconds) and
+  optional signed context via the upstream `data` field. Context supplied by
+  the client is not authorization; expected context must come from trusted
+  server-side application logic. Do not put secrets in metadata.
+- [ ] Issue challenges without reading or writing replay storage. Authenticate
+  and verify proof and expected context before attempting consumption.
+- [ ] Design stable structured validation results, including success and
+  missing/invalid payload, invalid signature/solution, expiry, mismatched
+  context, duplicate use, invalid/unsupported parameters and storage failure.
+  Never report unauthenticated metadata as trusted or diagnose a duplicate
+  without evidence. Mismatched context should not consume the challenge.
+- [ ] Recheck expiry during consumption and only report success after an
+  atomic, successful storage write. A later application error or rollback
+  must not revive the challenge. Do not leak secrets, payloads or sensitive
+  diagnostics to untrusted clients.
+
+## 4. Replay storage contract and Beaker file backend
+
+- [ ] Define a small replaceable storage API (conceptually
+  `consume(challenge_id, expires_at)`). Choose an identifier representing
+  the authenticated challenge or computation, not the raw Base64 payload.
+  Distinguish duplicate, expired and failed storage operations.
+- [ ] Build the Beaker file adapter on FileNamespaceManager and its exclusive
+  namespace lock. Address the namespace-based synchronizer registry across
+  application directories; use the same lock and evidence for all workers
+  of one app. Do expensive PoW checks outside the lock.
+- [ ] Strictly handle reads, writes, locking, corrupt files and failed atomic
+  replacement. Distinguish legitimate empty storage initialization from
+  access errors; do not let Beaker's cache-oriented error handling discard
+  evidence silently.
+- [ ] Retain each consumed challenge until it can no longer be verified,
+  accounting for timestamp precision, TTL rounding, clock differences
+  and cleanup races. Recheck expiration under the lock. Perform opportunistic
+  cleanup (initial interval candidate 60 seconds), coordinated between workers;
+  no cron or background thread.
+- [ ] Provide a configurable private app-specific storage directory, including
+  tmpfs options. Require appropriate permissions (Beaker uses pickle).
+  Document the limits of local file storage across hosts, worker recycling,
+  complete storage loss/restarts and the accepted short-lived replay risk.
+- [ ] Test duplicate submissions in threads and processes (including alternate
+  payload representations), expiration boundaries, cleanup, corrupted data,
+  permissions, write/lock failures and interrupted writes. Qualify under
+  real uWSGI workers, Gevent/monkey patching and cheaper with the user.
+
+## 5. TG2 integration and HTTP endpoint
+
+- [ ] Use TG2's configurator, lifecycle and pluggable facilities, initialize
+  per application and fail closed on an invalid setup. Verify correct behavior
+  when multiple applications share a process. Do not introduce global
+  disabled/auto/required modes; protection policy belongs to each consumer.
+- [ ] Set an appropriate default appid and verify custom mount points. Ensure
+  the public package is discoverable by tgext.pluggable's static adapter
+  (0.8.5 expects a real `public.__file__`).
+- [ ] Provide a dynamic challenge endpoint with no-cache/no-store response
+  headers. Use standard URL helpers (including mounting and proxy prefixes)
+  and standard TG2 static resources. Do not expose a public verification or
+  consuming endpoint.
+- [ ] Test actual plugging, application initialization, endpoint and static
+  resources with and without TW2, URL prefixes and multiple consumers.
+
+## 6. HTML, JavaScript and TW2
+
+- [ ] Serve the existing widget and its worker/translation resources locally,
+  without an external service or CDN. Verify module loading, CSP and resource
+  URLs. The widget requires a secure context: verify HTTPS and localhost,
+  document ordinary intranet HTTP limitations rather than adding crypto
+  fallbacks.
+- [ ] Test manual checkbox, automatic on-submit and invisible modes; preserve
+  upstream defaults and pass only explicit or integration-required options.
+- [ ] Verify refresh after expiry and after validation/consumption failures,
+  including the upstream EXPIRED versus UNVERIFIED on-submit behavior.
+  Refresh on demand; no periodic background solving. Preserve other form
+  data using framework mechanisms, accounting for passwords and file uploads.
+- [ ] Implement optional `AltchaField` and a TW2 validator over the shared
+  service. Use standard TW2 widgets, validators and resource registration;
+  support multiple forms/widgets, translation, signed context and configurable
+  field names. Keep TW2 imports out of the core service.
+- [ ] Test real customized registration (tgapp-registration 0.9.7) and password
+  reset forms (tgapp-resetpassword 0.2.7), plus DareProcessFormData as a
+  consumer, without copying or changing its proprietary code.
+- [ ] Benchmark deterministic PBKDF2 cost and counter range on representative
+  desktops and weaker/mobile clients. Document the selected defaults.
+
+## 7. Release qualification and Debian packaging
+
+- [ ] Document installation, plugging, required configuration, secrets,
+  supported algorithms, storage setup/limitations, secure contexts,
+  integration examples for HTML, TW2 and AJAX, and verification result handling.
+  PoW raises automation costs; it does not prove a human is present and does
+  not replace CSRF protection, authentication or authorization.
+- [ ] Package `tgext.altcha` as a Debian source and binary package (proposed
+  name `python3-tgext-altcha`; confirm name of packaged upstream `altcha`
+  dependency with maintainer). Use Debian Python tooling and appropriate
+  Depends/Recommends/Suggests, keep TW2 optional, include all resources and
+  license notices, and build without network downloads. Verify installed
+  artifacts on Debian 13.
+- [ ] Complete practical user-environment tests and the automated regression
+  suite; distinguish code inspection, local tests and real deployment results.
+- [ ] Review upstream release/advisory status, resolve release blockers and
+  produce the first usable release.
+
+## 8. Immediately after the first release
+
+- [ ] Optional Redis/KeyDB backend: native atomic SET NX EX or suitable absolute
+  expiry, expiration rounding, fail-closed failures, no early eviction,
+  documented shared-instance/failover behavior and optional dependencies.
+- [ ] Test Redis/KeyDB concurrency, expiry, unavailable/full stores and
+  deployment; update packaging and documentation.
+
+## 9. Deferred work
+
+- [ ] Optional uWSGI native cache backend using conditional cache_set and
+  native expiration/sweep_on_full; support master=true/false and Emperor
+  vassals without changing Emperor configuration, reject unsafe eviction or
+  clearing, and test capacity/failure/recycling behavior.
+- [ ] Optional additional algorithms (scrypt, Argon2id) and probabilistic PoW.
+- [ ] Challenge issuance rate limiting, form-specific policy, dynamic
+  difficulty, security hooks and optional session binding.
+- [ ] Inject ALTCHA into existing TW2 forms without redeclaring them.
+- [ ] Assess external client components, CORS, authenticated remote
+  verification and additional storage backends only if real needs arise.
+
+Explicitly out of scope: PoW v1, Sentinel, issued-challenge history,
+long-term replay records or count limits, non-atomic replay protection,
+Beaker memory, SQLAlchemy/ORM and migrations, mandatory external services,
+automatic protection disabling, background challenge recalculation and
+custom cryptographic algorithms.
+
+## Preliminary verification (not release qualification)
+
+- Vendored 3.9.0 assets and license were byte-compared with the upstream tag.
+- Upstream Python 2.5.0's complete unittest suite passed (108 tests); a local
+  Node.js interop test with that widget's JS library passed for all three
+  PBKDF2 variants and both verification paths. These are not yet tests of
+  tgext.altcha.
+- Basic Beaker 1.13.0 exclusive-lock tests yielded one winner for 64 attempts
+  with 8 threads and, separately, 8 processes; its namespace-keyed synchronizer
+  registry was confirmed. The final storage adapter still needs testing.
+- Packaging of the baseline after the namespace fix passed with Python 3.13.5
+  and setuptools 78.1.1 and with Python 3.12 and setuptools 84.2.1.
+  Side-by-side installation/import with TG2 2.5.0 and tgext.pluggable 0.8.5
+  passed on Python 3.13.5 with setuptools 78.1.1.
+- The foundation wheel and sdist contained all 251 vendored widget files.
+  Installation with the declared minimum core dependencies succeeded on
+  Python 3.13.5, without TW2; installing the TW2 extra added tw2.core 2.3.0
+  and tw2.forms 2.2.6, both importable. Both installations passed pip check.
+- Browser end-to-end checks, real TG2 initialization, full storage and
+  deployment tests remain outstanding.
+
+## Development workflow
+
+Use small, single-purpose commits with conventional prefixes, authored as
+`ByCzech <byczech@malyjarda.cz>`. Deliver standard Git mbox patches
+(`.patch.sh` suffix), and a cumulative mbox preserving individual commits
+for multi-patch batches. Verify application against the agreed Git baseline
+before delivery. Do not build on patches not yet confirmed applied.
