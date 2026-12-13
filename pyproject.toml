@@ -36,6 +36,9 @@ dependencies = [
     "Beaker >= 1.13.0",
 ]
 
+[project.optional-dependencies]
+tw2 = ["tw2.core", "tw2.forms"]
+
 [tool.setuptools.packages.find]
 exclude = ["ez_setup", "examples", "tests"]
 
