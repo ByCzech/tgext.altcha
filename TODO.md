@@ -186,10 +186,13 @@ production qualification.
 - [x] Serve the existing widget, worker, CSS and translation resources locally
   through standard tgext.pluggable static middleware and verify sample
   resource URLs and file contents in real WSGI tests.
+- [x] Document the 3.9.0 bundle's style nonce mechanism and blob workers.
+  Add a candidate CSP scenario with per-response nonce, WSGI header checks
+  and browser securitypolicyviolation monitoring; no automatic production
+  headers or weakening of a host's CSP.
 - [ ] Verify actual browser module loading and CSP. The widget requires a secure
-  context: verify HTTPS and localhost,
-  document ordinary intranet HTTP limitations rather than adding crypto
-  fallbacks.
+  context: verify HTTPS and localhost, document ordinary intranet HTTP
+  limitations rather than adding crypto fallbacks.
 - [ ] Test manual checkbox, automatic on-submit and invisible modes; preserve
   upstream defaults and pass only explicit or integration-required options.
 - [x] Add an opt-in expiration handler calling the unchanged upstream
@@ -213,8 +216,15 @@ production qualification.
 - [ ] Test real customized registration (tgapp-registration 0.9.7) and password
   reset forms (tgapp-resetpassword 0.2.7), plus DareProcessFormData as a
   consumer, without copying or changing its proprietary code.
-- [ ] Benchmark deterministic PBKDF2 cost and counter range on representative
-  desktops and weaker/mobile clients. Document the selected defaults.
+- [x] Provide a reproducible static benchmark using disposable challenges
+  and the unchanged vendored widget. Compare equal nominal workloads with
+  different cost/counter combinations, record raw browser timings and
+  worker settings, and isolate server issuance/verification timings.
+  Include development tools and licenses in source distributions; no
+  production challenge endpoint or configuration changes.
+- [ ] Run browser benchmark on representative desktops and weaker/mobile
+  clients and measure the deployment server. Select and qualify a counter
+  range and cost before declaring production defaults.
 
 ## 7. Release qualification and Debian packaging
 
@@ -306,6 +316,25 @@ custom cryptographic algorithms.
   excludes those development files. All four WSGI/TW2 scenarios passed
   against the installed wheel. With TW2 removed, 67 tests passed and
   8 optional tests skipped.
+
+- The full suite now has 79 passing tests on Python 3.13.5, including
+  three benchmark tests and a real WSGI CSP-header/nonce test. Node.js
+  v24.24.0 solved all 27 default-matrix disposable challenges using the
+  unchanged single-lane upstream PBKDF2 worker; these are not browser
+  timings. On the test AMD EPYC 9V74 host, at one million nominal
+  iterations the three-sample median wall times were approximately
+  255/203/161 ms for cost 1000/5000/20000 respectively. The corresponding
+  20-sample median adapter issuance times were 0.189/0.807/3.296 ms and
+  verification times 0.220/0.858/3.318 ms, excluding storage/HTTP.
+  These preliminary results illustrate fixed per-attempt overhead and
+  increased server cost; they are not production default recommendations.
+- Wheel/sdist rebuilt with setuptools 78.1.1: the source distribution
+  includes the benchmark files and tests, and a fresh static export
+  generated from it passed the Node worker smoke test. The wheel retains
+  its runtime assets and excludes the development tools.
+- Real browser/CSP execution remains outstanding; Chromium's executable
+  was absent in this environment. The benchmark and extended smoke test
+  are available for representative browsers and the maintainer's hosts.
 
 ## Development workflow
 
