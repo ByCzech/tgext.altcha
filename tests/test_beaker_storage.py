@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import pickle
 from tempfile import TemporaryDirectory
+from threading import Event
 import time
 import unittest
 from unittest.mock import patch
@@ -22,6 +23,10 @@ D = "d" * 64
 def _process_consume(directory, challenge_id, expiry):
     storage = BeakerFileStorage(ReplaySettings(directory))
     return storage.consume(challenge_id, expiry)
+
+
+def _inherited_consume(storage, expiry, queue):
+    queue.put(storage.consume(A, expiry))
 
 
 def _interrupted_write(directory, expiry):
@@ -82,6 +87,51 @@ class BeakerStorageTests(unittest.TestCase):
             results = [future.result(timeout=10) for future in futures]
         self.assertEqual(results.count(ConsumeResult.CONSUMED), 1)
         self.assertEqual(results.count(ConsumeResult.ALREADY_USED), 63)
+
+    def test_prefork_storage_is_shared_across_workers(self):
+        context = multiprocessing.get_context("fork")
+        queue = context.Queue()
+        self.addCleanup(queue.close)
+        processes = [context.Process(target=_inherited_consume,
+                                     args=(self.storage, self.expiry, queue))
+                     for _ in range(8)]
+        try:
+            for process in processes:
+                process.start()
+            results = [queue.get(timeout=10) for _ in processes]
+            for process in processes:
+                process.join(timeout=10)
+                self.assertEqual(process.exitcode, 0)
+            self.assertEqual(results.count(ConsumeResult.CONSUMED), 1)
+            self.assertEqual(results.count(ConsumeResult.ALREADY_USED), 7)
+        finally:
+            for process in processes:
+                if process.is_alive():
+                    process.kill()
+                    process.join()
+
+    def test_expiration_is_rechecked_after_waiting_for_lock(self):
+        manager = self.storage._namespace
+        acquire = manager.acquire_write_lock
+        attempted = Event()
+
+        def notify_then_acquire():
+            attempted.set()
+            return acquire()
+
+        self.assertTrue(acquire())
+        with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+            with patch.object(manager, "acquire_write_lock", side_effect=notify_then_acquire):
+                future = pool.submit(self.storage.consume, A, self.expiry)
+                try:
+                    self.assertTrue(attempted.wait(timeout=5))
+                    with patch("tgext.altcha.storage.beaker.time.time", return_value=self.expiry):
+                        manager.release_write_lock()
+                        self.assertEqual(future.result(timeout=5), ConsumeResult.EXPIRED)
+                finally:
+                    if manager.openers and manager.access_lock.state.writing:
+                        manager.release_write_lock()
+        self.assertEqual(self.read_state()["used"], {})
 
     def test_expiry_boundary_does_not_write(self):
         before = self.file.read_bytes()
