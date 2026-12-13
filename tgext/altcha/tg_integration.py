@@ -32,6 +32,8 @@ class _AltchaConfigurationComponent(ConfigurationComponent):
         return (ConfigReadyConfigurationAction(self._setup),)
 
     def _setup(self, conf, app):
+        if "tgext.altcha" not in plugged(conf):
+            raise ConfigurationError("Activate tgext.altcha through tgext.pluggable.plug()")
         _configure_service(conf)
 
 
@@ -53,6 +55,6 @@ def register_service(configurator):
 
 def _current_service() -> AltchaService:
     service = config.get(_SERVICE_KEY)
-    if not isinstance(service, AltchaService):
+    if "tgext.altcha" not in plugged() or not isinstance(service, AltchaService):
         raise ConfigurationError("tgext.altcha is not initialized in the current TG2 application")
     return service

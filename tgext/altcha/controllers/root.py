@@ -3,6 +3,8 @@
 import json
 
 from tg import TGController, abort, expose, request, response
+from tgext.pluggable import plugged
+from tgext.pluggable.utils import mount_point
 
 from .. import create_challenge
 from ..configuration import ConfigurationError, MAX_CONTEXT_BYTES
@@ -40,6 +42,12 @@ class RootController(TGController):
     def challenge(self, **kwargs):
         """Issue one new, non-cacheable challenge on demand."""
         response.headers.update(_CACHE_HEADERS)
+        # tgext.pluggable 0.8.5 registers process-wide controller hooks,
+        # which can mount earlier adapters on another application's root.
+        # Only serve the active application's configured challenge route.
+        if ("tgext.altcha" not in plugged()
+                or request.path_info.rstrip("/") != mount_point("tgext.altcha") + "/challenge"):
+            abort(404, detail="Not found", headers=_CACHE_HEADERS, passthrough="json")
         if request.method != "GET":
             abort(405, detail="GET required", headers={**_CACHE_HEADERS, "Allow": "GET"},
                   passthrough="json")

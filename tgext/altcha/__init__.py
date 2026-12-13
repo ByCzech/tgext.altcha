@@ -1,7 +1,7 @@
 """ALTCHA integration for TurboGears2."""
 
 from .service import VerificationResult
-from .tg_integration import _current_service, register_service
+from .tg_integration import _current_service, register_service as _register_service
 
 
 __all__ = ["create_challenge", "verify_solution"]
@@ -9,7 +9,7 @@ __all__ = ["create_challenge", "verify_solution"]
 
 def plugme(configurator, options=None):
     """Entry point for tgext.pluggable."""
-    register_service(configurator)
+    _register_service(configurator)
     return dict(appid="altcha")
 
 
