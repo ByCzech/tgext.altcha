@@ -30,7 +30,10 @@ authors = [
 urls = { Homepage = 'https://github.com/ByCzech/tgext.altcha' }
 license = { text = 'LGPL-3.0-or-later' }
 dependencies = [
-    "TurboGears2 >= 2.5.0"
+    "TurboGears2 >= 2.5.0",
+    "tgext.pluggable >= 0.8.5",
+    "altcha >= 2.5.0",
+    "Beaker >= 1.13.0",
 ]
 
 [tool.setuptools.packages.find]
