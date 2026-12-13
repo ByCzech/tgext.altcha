@@ -38,4 +38,3 @@ exclude = ["ez_setup", "examples", "tests"]
 [tool.setuptools]
 include-package-data = true
 zip-safe = false
-namespace_packages = ["tgext"]
