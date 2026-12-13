@@ -6,6 +6,7 @@ from tgext.altcha.configuration import (
     MAX_COUNTER,
     PBKDF2_ALGORITHMS,
     PowSettings,
+    ReplaySettings,
 )
 
 
@@ -65,6 +66,34 @@ class PowSettingsTests(unittest.TestCase):
             PowSettings("secret", True, 1, 8)
         with self.assertRaises(ConfigurationError):
             PowSettings("secret", 20, 9, 8)
+
+
+class ReplaySettingsTests(unittest.TestCase):
+    def test_default_cleanup_interval(self):
+        settings = ReplaySettings.from_config({"altcha.storage_dir": "/run/myapp-altcha"})
+        self.assertEqual(settings.data_dir, "/run/myapp-altcha")
+        self.assertEqual(settings.cleanup_interval, 60)
+
+    def test_configured_cleanup_interval(self):
+        settings = ReplaySettings.from_config({
+            "altcha.storage_dir": "/run/myapp-altcha",
+            "altcha.storage_cleanup_interval": "15",
+        })
+        self.assertEqual(settings.cleanup_interval, 15)
+
+    def test_invalid_settings(self):
+        for directory in (None, "", "  ", 123, "invalid" + chr(0) + "path"):
+            with self.subTest(directory=directory):
+                with self.assertRaises(ConfigurationError):
+                    ReplaySettings.from_config({"altcha.storage_dir": directory})
+
+        for value in (0, -1, True, 1.5, "abc", MAX_COST + 1):
+            with self.subTest(interval=value):
+                with self.assertRaises(ConfigurationError):
+                    ReplaySettings.from_config({
+                        "altcha.storage_dir": "/run/myapp-altcha",
+                        "altcha.storage_cleanup_interval": value,
+                    })
 
 
 if __name__ == "__main__":

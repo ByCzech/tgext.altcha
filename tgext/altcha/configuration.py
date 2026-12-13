@@ -85,3 +85,30 @@ class PowSettings:
             algorithm=config.get("altcha.algorithm", "PBKDF2/SHA-256"),
             challenge_ttl=_config_integer(config, "challenge_ttl", DEFAULT_CHALLENGE_TTL),
         )
+
+
+DEFAULT_CLEANUP_INTERVAL = 60
+
+
+@dataclass(frozen=True)
+class ReplaySettings:
+    """The initial Beaker file backend's application-specific settings."""
+
+    data_dir: str
+    cleanup_interval: int = DEFAULT_CLEANUP_INTERVAL
+
+    def __post_init__(self):
+        if (type(self.data_dir) is not str or not self.data_dir.strip()
+                or "\x00" in self.data_dir):
+            raise ConfigurationError("altcha.storage_dir must be a non-empty directory path")
+        _require_integer("storage_cleanup_interval", self.cleanup_interval, 1, MAX_COST)
+
+    @classmethod
+    def from_config(cls, config):
+        """Read replay settings from a TG2 configuration mapping."""
+        return cls(
+            data_dir=config.get("altcha.storage_dir"),
+            cleanup_interval=_config_integer(
+                config, "storage_cleanup_interval", DEFAULT_CLEANUP_INTERVAL
+            ),
+        )
