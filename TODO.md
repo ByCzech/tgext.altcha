@@ -2,7 +2,7 @@
 
 This checklist records the agreed scope, implementation order and outstanding
 verification. Update it as work is completed. The current tree is a development
-skeleton, not a usable CAPTCHA integration.
+skeleton with an internal PoW adapter, not yet a usable CAPTCHA integration.
 
 ## Agreed baseline and design
 
@@ -59,24 +59,41 @@ skeleton, not a usable CAPTCHA integration.
 
 ## 2. Configuration and PoW adapter
 
-- [ ] Define and validate `altcha.*` configuration, including mandatory non-empty
-  HMAC secret without a public default, algorithm allowlist, cost, counter
-  range, positive TTL, and bounded input and metadata sizes. Use TG2's standard
-  configuration facilities; distinguish configuration failure from an
-  unconfigured consumer.
-- [ ] Wrap upstream PoW v2 challenge generation and validation. Require secure
-  randomness, signed parameters and expiration, and constant-time signature
-  comparisons. Do not introduce custom crypto or v1 compatibility.
-- [ ] Strictly validate payload encoding, JSON structure, primitive types,
-  allowed algorithms and parameter ranges before expensive work. Reject
-  malformed or oversized input, missing/invalid signatures, missing expiry
-  and invalid solutions. Enforce safe key prefix lengths even for signed
-  deterministic challenges. Use the upstream fast verification path only
-  if its security and assumptions are verified.
-- [ ] Test against upstream vectors and regressions, including GHSA-6gvq-jcmp-8959
-  (signature binding/replay) and GHSA-rx38-p542-v527 (v2 key prefix enforcement);
-  include all three PBKDF2 algorithms and verify Python/JavaScript
-  interoperability.
+- [x] Define and validate the PoW settings from a TG2 configuration mapping
+  using the standard TG2 integer converter. Current keys are
+  `altcha.hmac_secret`, `altcha.algorithm`, `altcha.cost`,
+  `altcha.counter_min`, `altcha.counter_max`, and `altcha.challenge_ttl`.
+  Require a non-empty secret (generate a high-entropy secret for deployment),
+  explicit cost and inclusive positive counter range pending benchmarks.
+  Default to PBKDF2/SHA-256 and a 180-second TTL.
+- [x] Wrap upstream PoW v2 challenge creation and proof verification, requiring
+  secure randomness, authenticated parameters and expiration, and upstream
+  constant-time signature verification. No custom cryptography or v1.
+- [x] Bound encoded payloads to 8192 bytes and signed metadata to 1024 bytes.
+  Reject ambiguous or malformed Base64/JSON, disallowed algorithm and
+  parameter ranges, malformed signatures and solutions, missing expiry and
+  unsafe key prefixes. Verification enforces the currently configured
+  algorithm, cost and counter range; changes may invalidate outstanding
+  challenges. Use upstream full verification, not the optional fast path.
+- [x] Return internal proof results using a verified challenge's canonical
+  HMAC signature as its representation-independent identifier. Context and
+  expiry are returned only after successful proof verification. The result
+  does not mean the challenge has been consumed.
+- [x] Add tests for the three PBKDF2 algorithms, signed parameter tampering
+  and expiration, unsafe prefixes and correct derived keys for wrong counters
+  (GHSA-rx38-p542-v527). Test expiry binding relevant to GHSA-6gvq-jcmp-8959
+  and alternate payload representations. Exercise the vendored PBKDF2 worker
+  in Node.js using Web Crypto and the widget's actual Base64 encoding.
+- [ ] Attach settings and the service to the standard TG2 configuration and
+  application lifecycle; distinguish initialization failure from an
+  unconfigured consumer. Determine production defaults for cost/range from
+  measurements; assess the optional upstream fast verification path only
+  if needed.
+- [ ] Review widget UTF-8 compatibility with upstream. The 3.9.0 widget uses
+  `btoa(JSON.stringify(payload))`, so current signed metadata is restricted
+  to a flat record of ASCII text/keys, safe finite numbers, booleans and null.
+  This restriction applies to context metadata, not other form data. Prefer
+  an upstream solution instead of a custom wire encoding.
 
 ## 3. Server service and results
 
@@ -173,8 +190,8 @@ skeleton, not a usable CAPTCHA integration.
   PoW raises automation costs; it does not prove a human is present and does
   not replace CSRF protection, authentication or authorization.
 - [ ] Package `tgext.altcha` as a Debian source and binary package (proposed
-  name `python3-tgext-altcha`; confirm name of packaged upstream `altcha`
-  dependency with maintainer). Use Debian Python tooling and appropriate
+  name `python3-tgext-altcha`; upstream library dependency confirmed as
+  `python3-altcha` 2.5.0-1 in the maintainer's APT archive). Use Debian Python tooling and appropriate
   Depends/Recommends/Suggests, keep TW2 optional, include all resources and
   license notices, and build without network downloads. Verify installed
   artifacts on Debian 13.
@@ -228,8 +245,10 @@ custom cryptographic algorithms.
   Installation with the declared minimum core dependencies succeeded on
   Python 3.13.5, without TW2; installing the TW2 extra added tw2.core 2.3.0
   and tw2.forms 2.2.6, both importable. Both installations passed pip check.
-- Browser end-to-end checks, real TG2 initialization, full storage and
-  deployment tests remain outstanding.
+- The internal PoW adapter and settings regression suite passed (24 tests)
+  on Python 3.13.5 using upstream `altcha` 2.5.0, including a Node.js test
+  against the unchanged vendored PBKDF2 worker. Browser end-to-end checks,
+  real TG2 initialization, full storage and deployment tests remain outstanding.
 
 ## Development workflow
 
