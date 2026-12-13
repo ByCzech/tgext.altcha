@@ -42,7 +42,8 @@ Use the package-level Python API in the host application::
 
 For details see `TG2 and HTML integration <docs/tg2-integration.md>`_,
 `TW2 integration <docs/tw2-integration.md>`_ and
-`Replay storage <docs/replay-storage.md>`_.
+`Replay storage <docs/replay-storage.md>`_. See also
+`PoW benchmark and browser qualification <docs/pow-benchmark.md>`_.
 
 The project is still under development; production difficulty defaults,
 browser end-to-end tests and deployment qualification

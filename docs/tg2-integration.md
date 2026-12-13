@@ -45,6 +45,8 @@ secret in client-side data or public configuration files.
 
 Use low cost/counter settings only for smoke tests. Production difficulty
 defaults must be established by measurement on representative clients.
+Use the [PBKDF2 benchmark](pow-benchmark.md) on representative browsers
+and on the deployment server before choosing these settings.
 See [replay storage](replay-storage.md) for directory permissions, tmpfs,
 failure semantics and worker/storage lifetime.
 
@@ -123,7 +125,8 @@ The widget requires a secure context; use HTTPS (or an appropriately trusted
 localhost origin for development). Ordinary HTTP on an intranet host is not a substitute for HTTPS. Actual
 browser and CSP qualification remains outstanding; the vendored widget uses
 inline styling and blob workers, so do not assume an unmodified strict CSP
-will work.
+will work. The [browser/CSP test](pow-benchmark.md#real-form-and-csp-qualification)
+exercises a candidate nonce-based policy without changing production headers.
 
 ## Verify a form in the consumer
 

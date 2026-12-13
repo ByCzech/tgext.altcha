@@ -122,5 +122,8 @@ This launches a loopback-only test application with deliberately trivial
 PoW parameters. It checks manual, on-submit and invisible modes,
 expiration without background solving, and TW2 redisplay. This is a
 separate manual test, not a required runtime dependency or part of the
-normal unittest suite. Its real-browser execution, HTTPS/CSP and actual
-consumer deployments remain to be qualified.
+normal unittest suite. The script also accepts `--csp` and
+`--engine chromium|firefox|webkit` for compatible browser installations.
+See [browser qualification and PBKDF2 benchmarking](pow-benchmark.md)
+for commands, limitations and the candidate CSP policy. Its real-browser
+execution, HTTPS/CSP and actual consumer deployments remain to be qualified.
