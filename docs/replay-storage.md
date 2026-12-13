@@ -9,8 +9,7 @@ failure or database rollback cannot undo an accepted consumption.
 
 ## Configuration
 
-The replay settings are ready; the public TG2 integration will attach them
-to the application configuration in a subsequent development step.
+The TG2 integration reads these settings during per-application setup.
 
 ```ini
 altcha.storage_dir = /run/myapp-altcha
