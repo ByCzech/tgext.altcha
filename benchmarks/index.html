@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ALTCHA client benchmark</title>
+<script type="module" src="./browser.mjs"></script>
+</head>
+<body>
+<h1>ALTCHA client benchmark</h1>
+<p>This is a disposable test, not CAPTCHA protection. It runs the shipped widget
+on fixed, signed test challenges. Nothing runs until Start is pressed.
+Keep the tab visible and the device awake; stop if the device becomes too hot.
+Results remain on your device until you download and share them.</p>
+<p id="status" role="status">Loading benchmark…</p>
+<label>Device label (optional) <input id="label" maxlength="100"></label>
+<label>Workers
+<select id="workers">
+<option value="default">Upstream default</option>
+<option value="1">1</option>
+<option value="2">2</option>
+<option value="4">4</option>
+<option value="8">8</option>
+<option value="16">16</option>
+</select>
+</label>
+<p>
+<button id="start" type="button" disabled>Start</button>
+<button id="stop" type="button" disabled>Stop</button>
+<button id="download" type="button" disabled>Download JSON</button>
+</p>
+<altcha-widget id="benchmark-widget" name="benchmark" auto="off" hidden></altcha-widget>
+<pre id="results"></pre>
+</body>
+</html>

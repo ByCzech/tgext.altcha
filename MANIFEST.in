@@ -3,3 +3,4 @@ recursive-include tgext/altcha/templates *
 recursive-include tests *.py *.mjs
 recursive-include docs *.md
 global-exclude *.py[cod]
+recursive-include benchmarks *.py *.html *.mjs

@@ -40,7 +40,7 @@ dependencies = [
 tw2 = ["tw2.core", "tw2.forms"]
 
 [tool.setuptools.packages.find]
-exclude = ["ez_setup", "examples", "tests", "docs"]
+exclude = ["ez_setup", "examples", "tests", "docs", "benchmarks"]
 
 [tool.setuptools]
 include-package-data = true
