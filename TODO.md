@@ -1,9 +1,9 @@
 # tgext.altcha development plan
 
 This checklist records the agreed scope, implementation order and outstanding
-verification. Update it as work is completed. The current tree is a development
-skeleton with an internal PoW service and Beaker replay backend, not yet
-an initialized TG2 CAPTCHA integration.
+verification. Update it as work is completed. The current development tree provides a
+working TG2 integration with an internal PoW service and Beaker replay
+backend, pending browser/TW2 integration and production qualification.
 
 ## Agreed baseline and design
 
@@ -93,8 +93,13 @@ an initialized TG2 CAPTCHA integration.
 - [ ] Review widget UTF-8 compatibility with upstream. The 3.9.0 widget uses
   `btoa(JSON.stringify(payload))`, so current signed metadata is restricted
   to a flat record of ASCII text/keys, safe finite numbers, booleans and null.
-  This restriction applies to context metadata, not other form data. Prefer
-  an upstream solution instead of a custom wire encoding.
+  This restriction applies to context metadata, not other form data. The
+  ASCII restriction is approved for now. Consider proposing an upstream
+  patch to encode JSON with TextEncoder and use byte-safe Base64 (a
+  compatible btoa byte-string fallback, or Uint8Array.toBase64 when
+  supported). Test Unicode keys and values, including supplementary code
+  points, and validate browser compatibility and Python interoperability
+  before removing the restriction. Avoid a locally diverged widget build.
 
 ## 3. Server service and results
 
@@ -114,9 +119,9 @@ an initialized TG2 CAPTCHA integration.
   Mismatched context does not consume the challenge.
 - [x] Report success only after atomic replay consumption completes.
   Application rollback cannot revive the challenge.
-- [ ] Bind the service to the standard TG2 application lifecycle and provide
-  the two package-level public operations. Verify correct behavior for
-  unavailable/unconfigured service, multiple applications and real requests.
+- [x] Bind the service to the standard TG2 application lifecycle and provide
+  the two package-level public operations. Test unavailable/unconfigured
+  service, per-application configuration and real WSGI requests.
 
 ## 4. Replay storage contract and Beaker file backend
 
@@ -149,25 +154,39 @@ an initialized TG2 CAPTCHA integration.
 
 ## 5. TG2 integration and HTTP endpoint
 
-- [ ] Use TG2's configurator, lifecycle and pluggable facilities, initialize
-  per application and fail closed on an invalid setup. Verify correct behavior
-  when multiple applications share a process. Do not introduce global
-  disabled/auto/required modes; protection policy belongs to each consumer.
-- [ ] Set an appropriate default appid and verify custom mount points. Ensure
-  the public package is discoverable by tgext.pluggable's static adapter
-  (0.8.5 expects a real `public.__file__`).
-- [ ] Provide a dynamic challenge endpoint with no-cache/no-store response
-  headers. Use standard URL helpers (including mounting and proxy prefixes)
-  and standard TG2 static resources. Do not expose a public verification or
-  consuming endpoint.
-- [ ] Test actual plugging, application initialization, endpoint and static
-  resources with and without TW2, URL prefixes and multiple consumers.
+- [x] Use TG2's ConfigurationComponent and the compatibility AppConfig
+  config_setup hook, with service state in the active app's configuration.
+  Fail startup on invalid settings or unavailable replay storage. Use the
+  standard plugged() check; protection policy belongs to each consumer.
+- [x] Mount under the default appid altcha, supporting the pluggable's
+  configured custom mount. Make the existing public directory a package
+  discoverable by the standard static adapter.
+- [x] Provide a dynamic GET challenge endpoint with no-store/no-cache
+  headers, optional bounded client-requested JSON context and no public
+  verification or consumption endpoint. Reject malformed input and
+  non-GET methods; consumers determine the expected context server-side.
+- [x] Test real TG2 WSGI applications with modern and legacy configurators,
+  custom nested mount points, SCRIPT_NAME, repeated requests, local
+  resources, invalid startup and isolation between multiple applications
+  with compatible controller trees. Repeat with TW2 distributions absent
+  and installed. Document the public API and standard URL helpers.
+- [ ] Track the tgext.pluggable 0.8.5 process-wide controller mount hooks:
+  earlier mount adapters can be applied to unrelated roots. ALTCHA rejects
+  inactive/foreign mount URLs with a standard plugged()/mount_point()
+  guard, but an unrelated root lacking a previous nested parent can still
+  fail during upstream mounting. Reproduced with heterogeneous controller
+  trees; assess upstream fix/newer releases rather than replacing its
+  controller adapter.
+- [ ] Qualify real user TG2/TW2 applications and production worker
+  configurations with the user.
 
 ## 6. HTML, JavaScript and TW2
 
-- [ ] Serve the existing widget and its worker/translation resources locally,
-  without an external service or CDN. Verify module loading, CSP and resource
-  URLs. The widget requires a secure context: verify HTTPS and localhost,
+- [x] Serve the existing widget, worker, CSS and translation resources locally
+  through standard tgext.pluggable static middleware and verify sample
+  resource URLs and file contents in real WSGI tests.
+- [ ] Verify actual browser module loading and CSP. The widget requires a secure
+  context: verify HTTPS and localhost,
   document ordinary intranet HTTP limitations rather than adding crypto
   fallbacks.
 - [ ] Test manual checkbox, automatic on-submit and invisible modes; preserve
@@ -256,8 +275,13 @@ custom cryptographic algorithms.
   and upstream altcha 2.5.0. Local threaded and multiprocess storage tests
   each accepted one of 64 competing uses; pre-fork inheritance, lock wait,
   interrupted writes and service-level replay/context handling also passed.
-  Browser end-to-end checks, real TG2 initialization and production worker
-  deployment tests remain outstanding.
+  Browser end-to-end checks and production worker deployment tests remain
+  outstanding.
+- The suite expanded to 66 passing tests on Python 3.13.5, TG2 2.5.0 and
+  tgext.pluggable 0.8.5 (with TW2 packages absent and installed), including
+  actual WSGI startup, challenge endpoint, static resources, public API,
+  failure conditions, mount/prefix handling and replay. The upstream
+  heterogeneous nested controller layout problem is documented separately.
 
 ## Development workflow
 
