@@ -2,8 +2,9 @@
 
 This checklist records the agreed scope, implementation order and outstanding
 verification. Update it as work is completed. The current development tree provides a
-working TG2 integration with an internal PoW service and Beaker replay
-backend, pending browser/TW2 integration and production qualification.
+working TG2 integration with an internal PoW service, Beaker replay
+backend and optional native TW2 field/validator, pending browser and
+production qualification.
 
 ## Agreed baseline and design
 
@@ -191,14 +192,24 @@ backend, pending browser/TW2 integration and production qualification.
   fallbacks.
 - [ ] Test manual checkbox, automatic on-submit and invisible modes; preserve
   upstream defaults and pass only explicit or integration-required options.
-- [ ] Verify refresh after expiry and after validation/consumption failures,
-  including the upstream EXPIRED versus UNVERIFIED on-submit behavior.
-  Refresh on demand; no periodic background solving. Preserve other form
-  data using framework mechanisms, accounting for passwords and file uploads.
-- [ ] Implement optional `AltchaField` and a TW2 validator over the shared
-  service. Use standard TW2 widgets, validators and resource registration;
-  support multiple forms/widgets, translation, signed context and configurable
-  field names. Keep TW2 imports out of the core service.
+- [x] Add an opt-in expiration handler calling the unchanged upstream
+  widget's reset() after EXPIRED, restoring UNVERIFIED and clearing its
+  payload without solving in the background. Add a Node.js regression
+  test for the handler and document the HTML/AJAX integration.
+- [x] Exercise TW2 redisplay after validation/consumption failures with
+  real WSGI requests, preserving eligible input values and never
+  redisplaying a submitted proof.
+- [ ] Run the prepared optional Playwright/Chromium smoke test for the
+  three form modes, expiry, no background solving and TW2 redisplay.
+  Browser execution remains unverified because no executable browser
+  was available in the development environment. Verify actual consumer
+  forms, passwords and file uploads.
+- [x] Implement optional `AltchaField` and `AltchaValidator` over the shared
+  service. Use standard TW2 FormField, Validator, JSLink resource,
+  compound field names, translation hook and signed context. Leave
+  unconfigured widget options at upstream defaults. Support Kajiki,
+  Genshi, Mako and Jinja2 templates. Keep TW2 imports out of the core
+  service. Document TW2 integration and middleware placement.
 - [ ] Test real customized registration (tgapp-registration 0.9.7) and password
   reset forms (tgapp-resetpassword 0.2.7), plus DareProcessFormData as a
   consumer, without copying or changing its proprietary code.
@@ -282,6 +293,19 @@ custom cryptographic algorithms.
   actual WSGI startup, challenge endpoint, static resources, public API,
   failure conditions, mount/prefix handling and replay. The upstream
   heterogeneous nested controller layout problem is documented separately.
+
+- The suite expanded to 75 passing tests on Python 3.13.5 with tw2.core
+  2.3.0 and tw2.forms 2.2.6, including four real TG2 WSGI/TW2 template
+  engine tests, validator results and the opt-in expiration handler
+  in Node.js. The Playwright browser smoke test was prepared but not
+  executed; secure-context, browser/CSP, real consumer and production
+  worker qualification remain outstanding.
+- Rebuilt wheel and sdist with setuptools 78.1.1: both include all 251
+  unchanged upstream files, both integration JS modules and all TW2
+  templates. The sdist includes regression tests and docs; the wheel
+  excludes those development files. All four WSGI/TW2 scenarios passed
+  against the installed wheel. With TW2 removed, 67 tests passed and
+  8 optional tests skipped.
 
 ## Development workflow
 
