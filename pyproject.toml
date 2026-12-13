@@ -8,7 +8,21 @@ version = "0.0.1"
 description = "ALTCHA proof-of-work CAPTCHA integration for TurboGears2 with replay protection and ToscaWidgets2 support."
 readme = { file = "README.rst", content-type = "text/x-rst" }
 classifiers = []  # Get strings from http://pypi.python.org/pypi?%3Aaction=list_classifiers
-keywords = 'turbogears2.extension turbogears tgext altcha captcha proof-of-work pow anti-spam anti-bot replay-protection security toscawidgets2 tw2'
+keywords = [
+    "turbogears2.extension",
+    "turbogears",
+    "tgext",
+    "altcha",
+    "captcha",
+    "proof-of-work",
+    "pow",
+    "anti-spam",
+    "anti-bot",
+    "replay-protection",
+    "security",
+    "toscawidgets2",
+    "tw2",
+]
 authors = [
     { name = 'Jaroslav Mikulík', email = 'byczech@malyjarda.cz' }
 ]
