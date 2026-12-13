@@ -6,7 +6,8 @@ from tgext.altcha.configuration import ConfigurationError
 from tgext.altcha.service import VerificationResult
 
 
-HAS_TW2 = importlib.util.find_spec("tw2") is not None
+HAS_TW2 = (importlib.util.find_spec("tw2") is not None and
+           importlib.util.find_spec("tw2.core") is not None)
 if HAS_TW2:
     import tw2.core as twc
     from tgext.altcha.validators import AltchaValidator
