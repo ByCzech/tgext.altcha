@@ -66,3 +66,6 @@ The file namespace serializes the entire evidence dictionary for updates:
 it is intended for low-to-moderate volume. The local concurrent thread,
 process and pre-fork tests do not replace practical qualification of real
 uWSGI worker configurations, Gevent/monkey patching and cheaper.
+Use the [isolated uWSGI qualification](uwsgi-qualification.md) to verify
+worker identity, overlap, replay, independent evidence and lifecycle events
+with the actual uWSGI executable and Python plugin.

@@ -43,7 +43,8 @@ Use the package-level Python API in the host application::
 For details see `TG2 and HTML integration <docs/tg2-integration.md>`_,
 `TW2 integration <docs/tw2-integration.md>`_ and
 `Replay storage <docs/replay-storage.md>`_. See also
-`PoW benchmark and browser qualification <docs/pow-benchmark.md>`_.
+`PoW benchmark and browser qualification <docs/pow-benchmark.md>`_ and
+`uWSGI qualification <docs/uwsgi-qualification.md>`_.
 
 The initial difficulty profile is based on desktop/mobile benchmarks, and
 Chromium fixture tests passed with and without CSP. Deployment and release
