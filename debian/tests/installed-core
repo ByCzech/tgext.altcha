@@ -1,0 +1,33 @@
+#!/bin/sh
+set -eu
+
+# autopkgtest starts in the source tree; run away from it and use -I to
+# prevent PYTHONPATH/current-directory imports from masking the installed
+# Debian module.
+root=$(pwd)
+cd "$AUTOPKGTEST_TMP"
+
+/usr/bin/python3 -I - <<'PY'
+from importlib import metadata, resources
+from pathlib import Path
+import tgext.altcha
+
+installed = Path(tgext.altcha.__file__).resolve()
+assert installed.is_relative_to(Path("/usr/lib/python3/dist-packages")), installed
+print("Installed tgext.altcha:", metadata.version("tgext.altcha"), installed)
+
+package = resources.files(tgext.altcha)
+public = package / "public" / "js"
+widget = public / "altcha"
+for relative in ("main/altcha.i18n.min.js", "workers/pbkdf2.js",
+                 "workers/argon2id.js", "workers/scrypt.js",
+                 "external/altcha.css", "i18n/cs.js", "UPSTREAM", "LICENSE.txt"):
+    assert (widget / relative).is_file(), relative
+assert (public / "altcha-notices" / "README.md").is_file()
+assert (public / "altcha-notices" / "hash-wasm-scrypt-NOTICE.txt").is_file()
+assert (public / "altcha-form.js").is_file()
+assert (public / "altcha-expiration.js").is_file()
+assert (package / "templates" / "altcha_field.kajiki").is_file()
+PY
+/usr/bin/python3 -I "$root/tests/tg_integration_scenarios.py" modern
+/usr/bin/python3 -I "$root/tests/tg_integration_scenarios.py" defaults

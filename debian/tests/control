@@ -1,0 +1,5 @@
+Tests: installed-core
+Depends: @
+
+Tests: installed-tw2
+Depends: @, python3-tw2.core, python3-tw2.forms, python3-kajiki
