@@ -1,0 +1,4 @@
+See docs/debian-packaging.md for instructions on generating the upstream
+orig tarball, building and signing the source and binary packages, and
+running the installed-package tests. See debian/copyright and the widget's
+separate license notices for the bundled JavaScript/WASM provenance.

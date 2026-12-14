@@ -15,6 +15,9 @@ Install the development package from its source tree::
 
     pip install .
 
+For a Debian 13 source and binary package, see
+`Debian build instructions <docs/debian-packaging.md>`_.
+
 The optional TW2 dependency set can be installed with::
 
     pip install '.[tw2]'
