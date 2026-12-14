@@ -5,11 +5,12 @@ The source package is tgext.altcha (3.0 (quilt)); it produces the
 architecture-independent binary package python3-tgext.altcha. The package
 targets the maintainer's Debian 13 archive with its dotted package names.
 
-Build from a committed checkout with the appropriate APT archive enabled:
+Build from a committed checkout with the appropriate APT archive enabled.
+The maintainer uses debuild from devscripts, with its Lintian checks:
 
     sudo apt-get build-dep .
     debian/create-orig-tar.sh
-    dpkg-buildpackage -F -sa
+    debuild -sa
 
 The first command installs the build dependencies, including the test
 dependencies. The helper creates ../tgext.altcha_0.0.1.orig.tar.xz for the
@@ -19,12 +20,14 @@ to overwrite an existing archive. Keep the same orig archive for
 Debian-only revisions; if upstream content changes, assign a new upstream
 version rather than replacing an already distributed orig archive.
 
-dpkg-buildpackage uses the maintainer's configured signing key (override
-with -kKEYID as necessary). It builds the .deb together with the source
-package (.dsc, .orig.tar.xz and .debian.tar.xz), .changes and .buildinfo.
-For an unsigned local build add -us -uc; for a source-only build use
--S -sa instead of -F -sa. Sign and publish the APT repository metadata
-according to the archive's usual procedures.
+debuild invokes the standard Debian build tools and uses the maintainer's
+configured signing key (override with -kKEYID as necessary). It builds the
+.deb together with the source package (.dsc, .orig.tar.xz and
+.debian.tar.xz), .changes and .buildinfo. For an unsigned local build use
+debuild -us -uc -sa; for a source-only build use debuild -S -sa.
+The lower-level alternative for a full build is dpkg-buildpackage -F -sa.
+Sign and publish the APT repository metadata according to the archive's
+usual procedures.
 
 The source package includes the original upstream ALTCHA 3.9.0 bundled
 distribution, its pinned provenance and the separate component license
