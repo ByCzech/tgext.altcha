@@ -302,6 +302,7 @@ def main():
             token = secrets.token_hex(32)
             env = {**{key: value for key, value in os.environ.items()
                       if not key.startswith("UWSGI_")}, "ALTCHA_QUALIFICATION_DIR": directory,
+                   "ALTCHA_QUALIFICATION_PROFILE": args.profile,
                    "ALTCHA_QUALIFICATION_SECRET": secrets.token_hex(32),
                    "ALTCHA_QUALIFICATION_TOKEN": token,
                    "PYTHONPATH": os.pathsep.join((str(ROOT), str(ROOT / "tests"),
