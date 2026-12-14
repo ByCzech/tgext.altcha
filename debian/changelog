@@ -1,0 +1,7 @@
+tgext.altcha (0.0.1-1) trixie; urgency=medium
+
+  * Initial Debian packaging for tgext.altcha.
+  * Include ALTCHA v2 server integration, Beaker replay protection,
+    local widget resources, and optional ToscaWidgets2 integration.
+
+ -- NemaChybu team APT archive <maintainers@nemachybu.cz>  Mon, 14 Dec 2026 23:58:00 +0100

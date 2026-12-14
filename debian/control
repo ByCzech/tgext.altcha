@@ -1,0 +1,47 @@
+Source: tgext.altcha
+Section: python
+Priority: optional
+Maintainer: NemaChybu team APT archive <maintainers@nemachybu.cz>
+Build-Depends:
+ debhelper-compat (= 13),
+ dh-sequence-python3,
+ pybuild-plugin-pyproject,
+ python3-all,
+ python3-setuptools (>= 61.0),
+ python3-wheel,
+ python3-altcha (>= 2.5.0) <!nocheck>,
+ python3-beaker (>= 1.13.0) <!nocheck>,
+ python3-tgext.pluggable (>= 0.8.5) <!nocheck>,
+ python3-turbogears2 (>= 2.5.0) <!nocheck>,
+ python3-tw2.core <!nocheck>,
+ python3-tw2.forms <!nocheck>,
+ python3-kajiki <!nocheck>,
+ python3-genshi <!nocheck>,
+ python3-mako <!nocheck>,
+ python3-jinja2 <!nocheck>,
+ python3-gevent <!nocheck>,
+ nodejs <!nocheck>
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
+Homepage: https://github.com/ByCzech/tgext.altcha
+
+Package: python3-tgext.altcha
+Architecture: all
+Depends:
+ ${misc:Depends},
+ ${python3:Depends},
+ python3-altcha (>= 2.5.0),
+ python3-beaker (>= 1.13.0),
+ python3-tgext.pluggable (>= 0.8.5),
+ python3-turbogears2 (>= 2.5.0)
+Suggests:
+ python3-tw2.core,
+ python3-tw2.forms
+Description: ALTCHA proof-of-work CAPTCHA integration for TurboGears2
+ Integrates ALTCHA proof-of-work v2 challenges with TurboGears2 applications
+ and pluggable components. Provides authenticated challenge expiration,
+ optional signed context, atomic replay protection using a local Beaker
+ file store, and locally bundled browser widget resources.
+ .
+ Ordinary HTML and custom clients require no ToscaWidgets2 installation.
+ Optional TW2 field and validator integration is included in this package.

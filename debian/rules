@@ -1,0 +1,19 @@
+#!/usr/bin/make -f
+
+export PYBUILD_NAME = tgext.altcha
+export PYBUILD_SYSTEM = pyproject
+export PYBUILD_TEST_ARGS = -s tests
+
+# The test-only bootstrap makes a built PEP 420 namespace visible even
+# when a legacy Debian tgext/__init__.py masks it. It is removed before
+# installation and is not part of the Python distribution.
+export PYBUILD_BEFORE_TEST = cp "{dir}/debian/test-sitecustomize.py" "{build_dir}/sitecustomize.py"
+export PYBUILD_AFTER_TEST = rm -f "{build_dir}/sitecustomize.py" "{build_dir}"/__pycache__/sitecustomize.*.pyc
+
+%:
+	dh $@ --buildsystem=pybuild
+
+# The local archive uses dotted package names. Explicit versioned runtime
+# dependencies in control avoid incorrect guessed PyPI-to-Debian mappings.
+override_dh_python3:
+	dh_python3 --no-guessing-deps
