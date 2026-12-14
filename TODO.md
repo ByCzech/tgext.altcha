@@ -3,8 +3,9 @@
 This checklist records the agreed scope, implementation order and outstanding
 verification. Update it as work is completed. The current development tree provides a
 working TG2 integration with an internal PoW service, Beaker replay
-backend and optional native TW2 field/validator, pending browser and
-production qualification.
+backend and optional native TW2 field/validator, with measured initial
+difficulty, Chromium fixture and local uWSGI qualification complete;
+actual consumer/deployment and release qualification remain outstanding.
 
 ## Agreed baseline and design
 
@@ -23,8 +24,8 @@ production qualification.
 - ALTCHA PoW v2 only: use the upstream Python `altcha` library (baseline 2.5.0)
   without maintaining a parallel cryptographic implementation. No Sentinel.
 - Start with deterministic PBKDF2/SHA-256 (default), SHA-384 and SHA-512.
-  Difficulty and counter range are configurable; determine useful defaults
-  from measurements rather than illustrative upstream values.
+  Difficulty and counter range are configurable; the approved initial profile
+  is cost 1000 and inclusive counter range 1000..4000, based on measurements.
 - Use the vendored, security-maintained upstream widget: ALTCHA 3.9.0,
   commit 9139b1d851633ee942743789724d8b849df6fc44, with local resources.
   Preserve upstream widget defaults unless explicitly overridden for integration.
@@ -65,9 +66,9 @@ production qualification.
   using the standard TG2 integer converter. Current keys are
   `altcha.hmac_secret`, `altcha.algorithm`, `altcha.cost`,
   `altcha.counter_min`, `altcha.counter_max`, and `altcha.challenge_ttl`.
-  Require a non-empty secret (generate a high-entropy secret for deployment),
-  explicit cost and inclusive positive counter range pending benchmarks.
-  Default to PBKDF2/SHA-256 and a 180-second TTL.
+  Require a non-empty secret (generate a high-entropy secret for deployment).
+  Default to PBKDF2/SHA-256, cost 1000, inclusive counter range 1000..4000
+  and a 180-second TTL. Reject invalid explicit overrides.
 - [x] Wrap upstream PoW v2 challenge creation and proof verification, requiring
   secure randomness, authenticated parameters and expiration, and upstream
   constant-time signature verification. No custom cryptography or v1.
@@ -86,11 +87,10 @@ production qualification.
   (GHSA-rx38-p542-v527). Test expiry binding relevant to GHSA-6gvq-jcmp-8959
   and alternate payload representations. Exercise the vendored PBKDF2 worker
   in Node.js using Web Crypto and the widget's actual Base64 encoding.
-- [ ] Attach settings and the service to the standard TG2 configuration and
+- [x] Attach settings and the service to the standard TG2 configuration and
   application lifecycle; distinguish initialization failure from an
-  unconfigured consumer. Determine production defaults for cost/range from
-  measurements; assess the optional upstream fast verification path only
-  if needed.
+  unconfigured consumer. Establish initial cost/range defaults from measurements.
+- [ ] Assess the optional upstream fast verification path only if needed.
 - [ ] Review widget UTF-8 compatibility with upstream. The 3.9.0 widget uses
   `btoa(JSON.stringify(payload))`, so current signed metadata is restricted
   to a flat record of ASCII text/keys, safe finite numbers, booleans and null.
@@ -150,8 +150,13 @@ production qualification.
   storage separation, serialization-independent identity, expiry during
   contention and writing, cleanup, corrupted/missing evidence, permissions,
   lock/write/release failures and worker termination before atomic replace.
-- [ ] Qualify under real uWSGI workers, Gevent/monkey patching and cheaper
-  with the user. Recheck platform and filesystem constraints.
+- [x] Prepare and locally run six real uWSGI qualification profiles: prefork,
+  lazy-apps, threads, gevent, recycle, cheaper (spare). Require observed
+  independent worker identities, actual same-worker overlap, exactly one
+  replay winner, retained independent evidence and lifecycle events.
+- [ ] Repeat the qualification with the maintainer's Debian/Python/uWSGI
+  packages and production filesystem/configuration, including busyness
+  cheaper if used. Recheck platform and filesystem constraints.
 
 ## 5. TG2 integration and HTTP endpoint
 
@@ -190,11 +195,13 @@ production qualification.
   Add a candidate CSP scenario with per-response nonce, WSGI header checks
   and browser securitypolicyviolation monitoring; no automatic production
   headers or weakening of a host's CSP.
-- [ ] Verify actual browser module loading and CSP. The widget requires a secure
-  context: verify HTTPS and localhost, document ordinary intranet HTTP
-  limitations rather than adding crypto fallbacks.
-- [ ] Test manual checkbox, automatic on-submit and invisible modes; preserve
-  upstream defaults and pass only explicit or integration-required options.
+- [x] Verify browser module loading and candidate CSP in the maintainer's
+  localhost Chromium fixture, including manual checkbox, automatic on-submit
+  and invisible modes. Preserve upstream defaults and pass only explicit
+  or integration-required options. Ordinary intranet HTTP failed the secure
+  context check as expected; the mobile benchmark ran in a secure context.
+- [ ] Qualify actual HTTPS deployments and host-specific CSP policies;
+  do not add cryptographic fallbacks.
 - [x] Add an opt-in expiration handler calling the unchanged upstream
   widget's reset() after EXPIRED, restoring UNVERIFIED and clearing its
   payload without solving in the background. Add a Node.js regression
@@ -202,11 +209,10 @@ production qualification.
 - [x] Exercise TW2 redisplay after validation/consumption failures with
   real WSGI requests, preserving eligible input values and never
   redisplaying a submitted proof.
-- [ ] Run the prepared optional Playwright/Chromium smoke test for the
-  three form modes, expiry, no background solving and TW2 redisplay.
-  Browser execution remains unverified because no executable browser
-  was available in the development environment. Verify actual consumer
-  forms, passwords and file uploads.
+- [x] The maintainer ran the optional Playwright/Chromium smoke test for the
+  three form modes, expiry, no background solving and TW2 redisplay, both
+  with and without the candidate enforced CSP; both passed.
+- [ ] Verify actual consumer forms, passwords and file uploads.
 - [x] Implement optional `AltchaField` and `AltchaValidator` over the shared
   service. Use standard TW2 FormField, Validator, JSLink resource,
   compound field names, translation hook and signed context. Leave
@@ -222,9 +228,11 @@ production qualification.
   worker settings, and isolate server issuance/verification timings.
   Include development tools and licenses in source distributions; no
   production challenge endpoint or configuration changes.
-- [ ] Run browser benchmark on representative desktops and weaker/mobile
-  clients and measure the deployment server. Select and qualify a counter
-  range and cost before declaring production defaults.
+- [x] Run browser benchmark on desktop and mobile clients (324 successful
+  measured cases). Approve and implement initial difficulty defaults.
+  Recommend four workers without overriding the upstream widget default.
+- [ ] Measure the actual deployment server and investigate slower-device
+  latency tails as needed; tune defaults only with additional evidence.
 
 ## 7. Release qualification and Debian packaging
 
@@ -335,6 +343,32 @@ custom cryptographic algorithms.
 - Real browser/CSP execution remains outstanding; Chromium's executable
   was absent in this environment. The benchmark and extended smoke test
   are available for representative browsers and the maintainer's hosts.
+
+- The maintainer measured Speedy (Ryzen 7 5700G, Chrome 158) and Infinix
+  Note 30 5G (Dimensity 6080, Chrome 156). All 324 browser cases passed;
+  four workers and cost 1000 yielded median 4-million-iteration wall
+  times of 507.8/1091.4 ms respectively. Cost 1000 yielded median
+  0.217/0.240 ms issuance/verification on Speedy. Initial server defaults
+  approved: cost 1000, counter 1000..4000 inclusive, unchanged SHA-256
+  and TTL 180. Worker defaults remain upstream; four is recommended.
+- The maintainer reported both Chromium Playwright smoke checks passed
+  (CSP=False and CSP=True). This qualifies the localhost fixture, not
+  the actual consumer HTTPS/CSP deployment. A legacy empty tgext initializer
+  from python3-tgext.command masked source-tree namespace imports; extending
+  the namespace with pkgutil.extend_path resolved the development invocation.
+  No shared initializer is added to the tgext.altcha runtime.
+- The full Python 3.13.5 regression suite passed 86 tests with TW2
+  installed; with TW2 removed, 77 passed and nine skipped. The wheel
+  retained all 263 runtime resources and excluded the nested uWSGI test
+  fixture; the sdist includes the qualification tools and tests.
+- Local real uWSGI 2.0.31 compiled with Python 3.12.16 and Gevent 26.9.0
+  passed all six profiles. Each same-proof burst had one winner; all
+  independent proofs remained consumed. The recycle test observed a
+  new PID in the originally accepting worker slot rejecting replay.
+  Cheaper stats observed one worker, three concurrent workers at peak,
+  then one again, with final replay rejection. The maintainer's actual
+  Debian uWSGI and Python 3.13 deployment qualification remains pending;
+  see docs/uwsgi-qualification.md.
 
 ## Development workflow
 
