@@ -4,8 +4,9 @@ This checklist records the agreed scope, implementation order and outstanding
 verification. Update it as work is completed. The current development tree provides a
 working TG2 integration with an internal PoW service, Beaker replay
 backend and optional native TW2 field/validator, with measured initial
-difficulty, Chromium fixture and Debian 13 uWSGI fixture qualification complete;
-actual consumer/deployment and release qualification remain outstanding.
+difficulty, Chromium fixture, Debian 13 uWSGI fixture and Debian package build and
+installed core/TW2 test scenarios verified; actual consumer/deployment
+and release qualification remain outstanding.
 
 ## Agreed baseline and design
 
@@ -256,10 +257,14 @@ actual consumer/deployment and release qualification remain outstanding.
   and `python3-tw2.forms` in Suggests; dynforms is not required.
   Include the local widget resources and licensing notices; build without
   network downloads. Provide orig tarball helper and autopkgtests.
-- [ ] Maintainer builds and signs the actual Debian source/binary artifacts
-  with the local APT archive, then verifies the installed package on Debian
-  13 with and without the optional TW2 dependencies. See
-  docs/debian-packaging.md.
+- [x] Maintainer built the actual Debian source and binary packages using
+  debuild (including Lintian), signed them and pushed the repository
+  to GitHub and the private server. The installed-core and installed-tw2
+  scenarios ran against the system-installed package; reported output
+  contained only test-fixture messages and upstream TW2 syntax warnings.
+- [ ] Verify the actual Debian binary package in a clean core-only installation
+  without the suggested TW2 packages. The analogous local Python package
+  tests without TW2 have already passed. See docs/debian-packaging.md.
 - [ ] Complete practical user-environment tests and the automated regression
   suite; distinguish code inspection, local tests and real deployment results.
 - [ ] Review upstream release/advisory status, resolve release blockers and
@@ -414,9 +419,16 @@ custom cryptographic algorithms.
   TW2 and Gevent). Tests passed with a simulated regular tgext parent
   masking the namespace. Staging contained all 275 runtime resources
   including 251 unchanged upstream assets and 12 separate license notices,
-  and no test bootstrap or development tools. A full signed .deb/source
-  build against the actual maintainer APT packages and installed-package
-  autopkgtests remain to be run on Debian 13.
+  and no test bootstrap or development tools.
+- The maintainer reported a successful signed Debian 13 source and binary
+  build with debuild and Lintian. The installed-package scripts reported
+  tgext.altcha 0.0.1 from /usr/lib/python3/dist-packages/tgext/altcha;
+  the core WSGI scenarios and optional Kajiki/TW2 scenario emitted no
+  failure or traceback in the supplied output. Messages about missing
+  app_globals/helpers belong to the minimal TG2 fixture. SyntaxWarnings
+  for old regular expressions and literal identity checks originate in
+  the installed TW2 packages, not tgext.altcha. A clean Debian installation
+  with no TW2 packages and actual consumer qualification are still pending.
 
 ## Development workflow
 
