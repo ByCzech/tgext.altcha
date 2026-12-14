@@ -30,9 +30,9 @@ the deployment INI's application section):
 |--------|------------------------|
 | `altcha.hmac_secret` | Required, high-entropy private secret |
 | `altcha.algorithm` | `PBKDF2/SHA-256` (also SHA-384 and SHA-512 variants) |
-| `altcha.cost` | Required positive integer |
-| `altcha.counter_min` | Required positive inclusive minimum |
-| `altcha.counter_max` | Required inclusive maximum |
+| `altcha.cost` | 1000 (positive integer) |
+| `altcha.counter_min` | 1000 (positive inclusive minimum) |
+| `altcha.counter_max` | 4000 (inclusive maximum) |
 | `altcha.challenge_ttl` | 180 seconds |
 | `altcha.storage_dir` | Required private application directory |
 | `altcha.storage_cleanup_interval` | 60 seconds |
@@ -43,10 +43,15 @@ Keep it stable and shared among the workers of a single application, and
 use independent secrets for independent security domains. Do not put the
 secret in client-side data or public configuration files.
 
-Use low cost/counter settings only for smoke tests. Production difficulty
-defaults must be established by measurement on representative clients.
-Use the [PBKDF2 benchmark](pow-benchmark.md) on representative browsers
-and on the deployment server before choosing these settings.
+The initial difficulty profile is based on desktop and mobile measurements:
+PBKDF2/SHA-256, cost 1000 and inclusive counter range 1000..4000. Explicit
+values override the defaults, and invalid explicit settings fail startup.
+Tune these values for the deployment's workload and slower clients; the
+benchmarks do not guarantee a particular wall-clock time or attack cost.
+Use the [PBKDF2 benchmark](pow-benchmark.md) to qualify changes. Very low
+test values used in the smoke tests are not recommended production settings.
+The widget keeps its upstream worker default unless explicitly configured;
+four workers is a useful starting point based on these measurements.
 See [replay storage](replay-storage.md) for directory permissions, tmpfs,
 failure semantics and worker/storage lifetime.
 
@@ -122,10 +127,10 @@ from its own controller instead.
 The 3.9.0 widget's payload Base64 encoding currently requires ASCII text in
 signed metadata. Other form fields are not subject to this restriction.
 The widget requires a secure context; use HTTPS (or an appropriately trusted
-localhost origin for development). Ordinary HTTP on an intranet host is not a substitute for HTTPS. Actual
-browser and CSP qualification remains outstanding; the vendored widget uses
-inline styling and blob workers, so do not assume an unmodified strict CSP
-will work. The [browser/CSP test](pow-benchmark.md#real-form-and-csp-qualification)
+localhost origin for development). Ordinary HTTP on an intranet host is not a substitute for HTTPS. The Chromium smoke test passed on localhost with and without the candidate
+CSP; the vendored widget uses inline styling and blob workers, so qualify
+the actual host policy and HTTPS rather than assuming an arbitrary strict
+CSP will work. The [browser/CSP test](pow-benchmark.md#real-form-and-csp-qualification)
 exercises a candidate nonce-based policy without changing production headers.
 
 ## Verify a form in the consumer
@@ -167,8 +172,9 @@ startup errors rather than implicit unavailability.
 The integration was exercised under Python 3.13.5, TG2 2.5.0,
 tgext.pluggable 0.8.5 and Beaker 1.13.0, with the TW2 distributions absent
 and subsequently installed. Actual WSGI tests also cover TW2 widget and
-validator integration; browser tests and production uWSGI/Gevent deployment
-remain separate qualification tasks.
+validator integration; browser and deployment tests are documented separately. The maintainer's
+Chromium fixture passed; actual consumer and Debian production deployment
+qualification remain outstanding.
 
 In tgext.pluggable 0.8.5, controller adapter hooks are process-wide and may
 attach previous mounts to another application's controller tree. ALTCHA

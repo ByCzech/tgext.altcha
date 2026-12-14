@@ -127,8 +127,9 @@ not inferred from the configured count. The winning worker time is not
 total CPU time. Three samples per point are a screening measurement, not
 a reliable high percentile estimate. After selecting candidates, measure
 the expected counter interval and investigate slow-device tails with more
-samples and actual form submissions. Establish a suitable worst-case
-latency budget with the maintainer before declaring defaults.
+samples and actual form submissions. The initial profile has been approved based on the measurements below.
+Continue qualifying slow-device tails and the deployment server before
+raising difficulty or relying on any particular latency.
 
 For a local preliminary single-lane comparison, without a browser:
 
@@ -140,6 +141,35 @@ This runs the exact vendored PBKDF2 worker code with Node.js Web Crypto
 (Node >= 18), not a separate solver. It does not create browser workers,
 measure startup or parallel scheduling, or replace browser/mobile
 measurements.
+
+## Initial difficulty and measured results
+
+The initial server profile is PBKDF2/SHA-256, cost 1000 and inclusive
+counter range 1000..4000. These are configurable defaults (about one to
+four million nominal PBKDF2 iterations); the client still starts at zero.
+
+The maintainer measured 162 cases each on Speedy (Ryzen 7 5700G,
+Chromium 158) and Infinix Note 30 5G (Dimensity 6080, Chromium 156).
+All 324 cases completed successfully, with three repetitions per cell
+and worker modes default, 1, 2, 4, 8 and 16. At four workers, median
+wall-clock milliseconds for cost 1000 were:
+
+| Device | 200,000 iterations | 1,000,000 iterations | 4,000,000 iterations |
+|---|---:|---:|---:|
+| Speedy | 35.4 | 135.2 | 507.8 |
+| Infinix Note 30 5G | 96.2 | 298.7 | 1091.4 |
+
+At four million nominal iterations and four workers, costs 5000 and
+20000 yielded 501.7/501.7 ms on Speedy and 1028.7/1020.5 ms on Infinix.
+On Speedy the median adapter issuance/verification times for cost
+1000/5000/20000 were 0.217/0.240, 0.893/0.920 and 3.447/3.454 ms,
+respectively. These timings exclude HTTP and replay storage.
+The lower cost offers comparable client latency with considerably lower
+server derivation cost. Four workers is a recommendation, not an override:
+when desired, set `workers="4"` on HTML widgets or `workers=4` on TW2
+AltchaField. Neither the upstream default nor automatic mode is changed.
+These results are screening measurements, not high-percentile guarantees
+or evidence of resistance to optimized native/GPU solvers.
 
 ## Real form and CSP qualification
 
@@ -181,4 +211,7 @@ styles or browser behavior may require other measures; the vendored
 external build and separate workers/CSS are possible follow-up options if
 blob workers cannot be permitted. Verify the actual host policy, HTTPS,
 and consumer forms before production use. The CSP WSGI tests check header
-and nonce consistency only; the browser run is needed to assess enforcement.
+and nonce consistency only. The maintainer reported successful Chromium
+Playwright fixture runs both with CSP disabled and with this candidate
+policy enforced, without recorded violations. This is localhost fixture
+qualification; actual site policies and HTTPS remain to be verified.

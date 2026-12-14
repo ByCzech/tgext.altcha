@@ -125,5 +125,6 @@ separate manual test, not a required runtime dependency or part of the
 normal unittest suite. The script also accepts `--csp` and
 `--engine chromium|firefox|webkit` for compatible browser installations.
 See [browser qualification and PBKDF2 benchmarking](pow-benchmark.md)
-for commands, limitations and the candidate CSP policy. Its real-browser
-execution, HTTPS/CSP and actual consumer deployments remain to be qualified.
+for commands, limitations and the candidate CSP policy. The maintainer's
+Chromium runs passed with and without that CSP on localhost. Actual
+consumer deployments and their HTTPS/CSP policies remain to be qualified.

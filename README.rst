@@ -45,6 +45,6 @@ For details see `TG2 and HTML integration <docs/tg2-integration.md>`_,
 `Replay storage <docs/replay-storage.md>`_. See also
 `PoW benchmark and browser qualification <docs/pow-benchmark.md>`_.
 
-The project is still under development; production difficulty defaults,
-browser end-to-end tests and deployment qualification
-remain outstanding.
+The initial difficulty profile is based on desktop/mobile benchmarks, and
+Chromium fixture tests passed with and without CSP. Deployment and release
+qualification remain outstanding.
