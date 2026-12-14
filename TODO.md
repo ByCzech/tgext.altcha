@@ -154,9 +154,16 @@ actual consumer/deployment and release qualification remain outstanding.
   lazy-apps, threads, gevent, recycle, cheaper (spare). Require observed
   independent worker identities, actual same-worker overlap, exactly one
   replay winner, retained independent evidence and lifecycle events.
-- [ ] Repeat the qualification with the maintainer's Debian/Python/uWSGI
-  packages and production filesystem/configuration, including busyness
-  cheaper if used. Recheck platform and filesystem constraints.
+- [x] Qualify the five non-Gevent profiles with the maintainer's
+  Debian/Python/uWSGI packages on a separate development machine.
+- [x] Strengthen the qualification runner to detect request-local leakage
+  across yields and Python tracebacks after HTTP success. Fix the Gevent
+  fixture startup order using early standard monkey patching.
+- [ ] Repeat the corrected Gevent qualification on the maintainer's
+  Debian/Python/uWSGI packages. The original Gevent HTTP/replay PASS was
+  invalidated by registry cleanup errors in the server log.
+- [ ] Verify production filesystems and application-specific deployment
+  configuration, including busyness cheaper/Emperor if used.
 
 ## 5. TG2 integration and HTTP endpoint
 
@@ -241,12 +248,14 @@ actual consumer/deployment and release qualification remain outstanding.
   integration examples for HTML, TW2 and AJAX, and verification result handling.
   PoW raises automation costs; it does not prove a human is present and does
   not replace CSRF protection, authentication or authorization.
-- [ ] Package `tgext.altcha` as a Debian source and binary package (proposed
-  name `python3-tgext-altcha`; upstream library dependency confirmed as
-  `python3-altcha` 2.5.0-1 in the maintainer's APT archive). Use Debian Python tooling and appropriate
-  Depends/Recommends/Suggests, keep TW2 optional, include all resources and
-  license notices, and build without network downloads. Verify installed
-  artifacts on Debian 13.
+- [ ] Package `tgext.altcha` as a Debian source and binary package; the
+  maintainer confirmed binary name `python3-tgext.altcha`, Maintainer
+  NemaChybu team APT archive <maintainers@nemachybu.cz>, and dependency
+  package names `python3-turbogears2`, `python3-tgext.pluggable`,
+  `python3-altcha` (2.5.0-1) and optional `python3-tw2.core`. Use Debian
+  Python tooling and appropriate Depends/Recommends/Suggests, keep TW2
+  optional, include all resources and license notices, and build without
+  network downloads. Verify installed artifacts on Debian 13.
 - [ ] Complete practical user-environment tests and the automated regression
   suite; distinguish code inspection, local tests and real deployment results.
 - [ ] Review upstream release/advisory status, resolve release blockers and
@@ -366,9 +375,29 @@ custom cryptographic algorithms.
   independent proofs remained consumed. The recycle test observed a
   new PID in the originally accepting worker slot rejecting replay.
   Cheaper stats observed one worker, three concurrent workers at peak,
-  then one again, with final replay rejection. The maintainer's actual
-  Debian uWSGI and Python 3.13 deployment qualification remains pending;
-  see docs/uwsgi-qualification.md.
+  then one again, with final replay rejection.
+- The maintainer's separate Debian 13 development machine reported PASS
+  on all six HTTP/replay profiles with 2.0.28-debian, Python 3.13.5 and
+  Gevent 24.11.1. Each accepted one of 24 competing submissions, all 12
+  distinct proofs and rejected their replays. Recycle replaced all four
+  workers and rejected 24/24 replays; Cheaper scaled 1 -> 3 -> 1. Five
+  non-Gevent logs were clean. Gevent logged 68 TG2 registry cleanup
+  AssertionErrors after HTTP success, so its original PASS is invalid.
+- Reproduced the Gevent registry problem by importing TG2 before calling
+  gevent.monkey.patch_all() on Python 3.13.5/Gevent 24.11.1. Real local
+  uWSGI 2.0.28/Python 3.12.16/Gevent 24.11.1 reproduced 66 tracebacks
+  using the original fixture. Early monkey patching before TG2 import
+  fixed it locally: all request-local markers, replay checks and Gevent
+  overlap passed, zero tracebacks. No monkey patching in the runtime
+  package; production Gevent apps must patch before TG2 imports.
+  The strengthened runner without early patching failed on request-local
+  context changes; with both fixes, all six real local uWSGI 2.0.28
+  profiles passed with zero Python tracebacks. The Python 3.13.5 regression
+  suite passed 89 tests with TW2 and Gevent installed; without those
+  optional dependencies, 79 passed and ten skipped.
+  Repeat the corrected Gevent run on the maintainer's Debian versions,
+  then qualify actual consumer deployments, filesystems and configuration.
+  See docs/uwsgi-qualification.md.
 
 ## Development workflow
 
