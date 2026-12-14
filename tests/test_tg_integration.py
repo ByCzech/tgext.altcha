@@ -27,6 +27,9 @@ class TGIntegrationTests(unittest.TestCase):
     def test_legacy_wsgi_application_with_custom_mount(self):
         self.run_scenario("legacy")
 
+    def test_default_difficulty_in_wsgi_application(self):
+        self.run_scenario("defaults")
+
     def test_multiple_modern_applications(self):
         self.run_scenario("multi")
 

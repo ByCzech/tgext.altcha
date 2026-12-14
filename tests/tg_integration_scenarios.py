@@ -77,7 +77,7 @@ def fixture_package(root, name):
     return importlib.import_module(name)
 
 
-def make_app(root, name, *, legacy=False, enabled=True, mount=None, **overrides):
+def make_app(root, name, *, legacy=False, enabled=True, mount=None, pow_defaults=False, **overrides):
     package = fixture_package(root, name)
     settings = {
         "package": package,
@@ -85,11 +85,10 @@ def make_app(root, name, *, legacy=False, enabled=True, mount=None, **overrides)
         "default_renderer": "json",
         "altcha.storage_dir": str(root / (name + "-replay")),
         "altcha.hmac_secret": SECRET,
-        "altcha.cost": "20",
-        "altcha.counter_min": "2",
-        "altcha.counter_max": "8",
-        **overrides,
     }
+    if not pow_defaults:
+        settings.update({"altcha.cost": "20", "altcha.counter_min": "2", "altcha.counter_max": "8"})
+    settings.update(overrides)
     if legacy:
         configurator = AppConfig(minimal=True, **settings)
     else:
@@ -199,6 +198,20 @@ def check_app(root, *, legacy=False, mount=None):
     assert request(app, mount_path + "/verify_solution").status_int == 404
 
 
+def check_default_difficulty(root):
+    app = make_app(root, "defaults", pow_defaults=True)
+    response = request(app, with_context("/altcha/challenge"))
+    assert response.status_int == 200
+    challenge = altcha.Challenge.from_dict(response.json)
+    assert challenge.parameters.algorithm == "PBKDF2/SHA-256"
+    assert challenge.parameters.cost == 1000
+    solution = altcha.solve_challenge(challenge)
+    assert solution is not None and 1000 <= solution.counter <= 4000
+    proof = altcha.Payload(challenge, solution).to_base64()
+    assert submit(app, proof)["verified"]
+    assert submit(app, proof)["reason"] == "already_used"
+
+
 def check_multiple(root, *, legacy=False):
     # The standard pluggable adapter in 0.8.5 may attach previous mounts
     # to a new application's controller. Validate the active mount guard.
@@ -245,6 +258,8 @@ if __name__ == "__main__":
             check_app(root)
         elif scenario == "legacy":
             check_app(root, legacy=True, mount="tools.captcha")
+        elif scenario == "defaults":
+            check_default_difficulty(root)
         elif scenario == "multi":
             check_multiple(root)
         elif scenario == "multi_legacy":

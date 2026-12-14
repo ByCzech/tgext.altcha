@@ -37,21 +37,39 @@ class PowSettingsTests(unittest.TestCase):
                 self.assertEqual(settings.algorithm, algorithm)
                 self.assertEqual(settings.challenge_ttl, 90)
 
-    def test_missing_required_values(self):
-        for key in self.config:
-            with self.subTest(key=key):
-                config = self.config.copy()
-                del config[key]
+    def test_default_difficulty(self):
+        settings = PowSettings.from_config({"altcha.hmac_secret": "secret"})
+        self.assertEqual(settings, PowSettings("secret", 1000, 1000, 4000))
+        self.assertEqual(settings, PowSettings("secret"))
+        self.assertEqual(settings.algorithm, "PBKDF2/SHA-256")
+        self.assertEqual(settings.challenge_ttl, 180)
+
+    def test_partial_overrides_are_independent(self):
+        settings = PowSettings.from_config({
+            "altcha.hmac_secret": "secret", "altcha.cost": "5000",
+            "altcha.counter_max": "2000",
+        })
+        self.assertEqual((settings.cost, settings.counter_min, settings.counter_max),
+                         (5000, 1000, 2000))
+        # Explicit limits must still be consistent with the other bound.
+        for name, value in (("counter_max", "999"), ("counter_min", "4001")):
+            with self.subTest(name=name):
                 with self.assertRaises(ConfigurationError):
-                    PowSettings.from_config(config)
+                    PowSettings.from_config({"altcha.hmac_secret": "secret", f"altcha.{name}": value})
+
+    def test_missing_secret(self):
+        config = self.config.copy()
+        del config["altcha.hmac_secret"]
+        with self.assertRaises(ConfigurationError):
+            PowSettings.from_config(config)
 
     def test_reject_invalid_config(self):
         cases = {
             "hmac_secret": [None, "", "   ", 123, b"secret", "\ud800"],
             "algorithm": [None, "SHA-256", "SCRYPT", "pbkdf2/sha-256", []],
-            "cost": [False, 0, -1, 1.5, "1.5", "bad", MAX_COST + 1],
-            "counter_min": [False, 0, 9, -1, MAX_COUNTER + 1],
-            "counter_max": [False, 0, -1, MAX_COUNTER + 1],
+            "cost": [None, False, 0, -1, 1.5, "1.5", "bad", MAX_COST + 1],
+            "counter_min": [None, False, 0, 9, -1, MAX_COUNTER + 1],
+            "counter_max": [None, False, 0, -1, MAX_COUNTER + 1],
             "challenge_ttl": [False, 0, -1, 1.5, MAX_COST + 1],
         }
         for name, values in cases.items():

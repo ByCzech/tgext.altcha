@@ -14,6 +14,9 @@ MAX_COUNTER = 2**32 - 1
 # PBKDF2 iteration counts are limited by the underlying signed C int.
 MAX_COST = 2**31 - 1
 MAX_TIMESTAMP = 2**53 - 1  # JavaScript's maximum safe integer
+DEFAULT_COST = 1000
+DEFAULT_COUNTER_MIN = 1000
+DEFAULT_COUNTER_MAX = 4000
 DEFAULT_CHALLENGE_TTL = 180
 
 # Bound the wire payload (before decoding) and signed application metadata.
@@ -45,16 +48,12 @@ def _config_integer(config, name, default=None):
 
 @dataclass(frozen=True)
 class PowSettings:
-    """Validated settings; to be constructed from the current TG2 config.
-
-    Cost and the inclusive counter range are required until appropriate
-    production defaults have been established by measurement.
-    """
+    """Validated settings; to be constructed from the current TG2 config."""
 
     hmac_secret: str = field(repr=False)
-    cost: int
-    counter_min: int
-    counter_max: int
+    cost: int = DEFAULT_COST
+    counter_min: int = DEFAULT_COUNTER_MIN
+    counter_max: int = DEFAULT_COUNTER_MAX
     algorithm: str = "PBKDF2/SHA-256"
     challenge_ttl: int = DEFAULT_CHALLENGE_TTL
 
@@ -79,9 +78,9 @@ class PowSettings:
         """Read ALTCHA settings from a TG2 configuration mapping."""
         return cls(
             hmac_secret=config.get("altcha.hmac_secret"),
-            cost=_config_integer(config, "cost"),
-            counter_min=_config_integer(config, "counter_min"),
-            counter_max=_config_integer(config, "counter_max"),
+            cost=_config_integer(config, "cost", DEFAULT_COST),
+            counter_min=_config_integer(config, "counter_min", DEFAULT_COUNTER_MIN),
+            counter_max=_config_integer(config, "counter_max", DEFAULT_COUNTER_MAX),
             algorithm=config.get("altcha.algorithm", "PBKDF2/SHA-256"),
             challenge_ttl=_config_integer(config, "challenge_ttl", DEFAULT_CHALLENGE_TTL),
         )
