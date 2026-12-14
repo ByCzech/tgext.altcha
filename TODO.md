@@ -4,7 +4,7 @@ This checklist records the agreed scope, implementation order and outstanding
 verification. Update it as work is completed. The current development tree provides a
 working TG2 integration with an internal PoW service, Beaker replay
 backend and optional native TW2 field/validator, with measured initial
-difficulty, Chromium fixture and local uWSGI qualification complete;
+difficulty, Chromium fixture and Debian 13 uWSGI fixture qualification complete;
 actual consumer/deployment and release qualification remain outstanding.
 
 ## Agreed baseline and design
@@ -56,9 +56,10 @@ actual consumer/deployment and release qualification remain outstanding.
   Debian package versions; repeat the artifact and installation tests as new
   modules and resources are added. Account for tgext.pluggable 0.8.5's
   dependency on `pkg_resources` when testing newer setuptools versions.
-- [ ] Audit vendored JavaScript, worker, WASM and runtime dependency licenses
-  (including notices for bundled components); retain originals and provenance.
-  Consider contribution/licensing terms that allow alternative licensing.
+- [x] Audit the bundled ALTCHA JavaScript, worker and WASM licenses; retain
+  original notices and pinned provenance for the identified dependencies.
+- [ ] Review non-vendored runtime dependency licensing and consider
+  contribution/licensing terms that allow alternative licensing.
 
 ## 2. Configuration and PoW adapter
 
@@ -248,14 +249,17 @@ actual consumer/deployment and release qualification remain outstanding.
   integration examples for HTML, TW2 and AJAX, and verification result handling.
   PoW raises automation costs; it does not prove a human is present and does
   not replace CSRF protection, authentication or authorization.
-- [ ] Package `tgext.altcha` as a Debian source and binary package; the
-  maintainer confirmed binary name `python3-tgext.altcha`, Maintainer
-  NemaChybu team APT archive <maintainers@nemachybu.cz>, and dependency
-  package names `python3-turbogears2`, `python3-tgext.pluggable`,
-  `python3-altcha` (2.5.0-1) and optional `python3-tw2.core`. Use Debian
-  Python tooling and appropriate Depends/Recommends/Suggests, keep TW2
-  optional, include all resources and license notices, and build without
-  network downloads. Verify installed artifacts on Debian 13.
+- [x] Prepare Debian source/binary packaging: source `tgext.altcha`
+  (3.0 (quilt), version 0.0.1-1), binary `python3-tgext.altcha`,
+  Maintainer NemaChybu team APT archive <maintainers@nemachybu.cz>.
+  Use the archive's explicit dependency names, with `python3-tw2.core`
+  and `python3-tw2.forms` in Suggests; dynforms is not required.
+  Include the local widget resources and licensing notices; build without
+  network downloads. Provide orig tarball helper and autopkgtests.
+- [ ] Maintainer builds and signs the actual Debian source/binary artifacts
+  with the local APT archive, then verifies the installed package on Debian
+  13 with and without the optional TW2 dependencies. See
+  docs/debian-packaging.md.
 - [ ] Complete practical user-environment tests and the automated regression
   suite; distinguish code inspection, local tests and real deployment results.
 - [ ] Review upstream release/advisory status, resolve release blockers and
@@ -395,9 +399,24 @@ custom cryptographic algorithms.
   profiles passed with zero Python tracebacks. The Python 3.13.5 regression
   suite passed 89 tests with TW2 and Gevent installed; without those
   optional dependencies, 79 passed and ten skipped.
-  Repeat the corrected Gevent run on the maintainer's Debian versions,
-  then qualify actual consumer deployments, filesystems and configuration.
-  See docs/uwsgi-qualification.md.
+- The maintainer repeated the corrected Gevent profile on Debian 13
+  (uWSGI 2.0.28-debian, Python 3.13.5, Gevent 24.11.1): both workers
+  had active monkey patching; request markers and overlap passed,
+  one of 24 competing uses succeeded, all 12 independent proofs passed,
+  all replays were rejected, and the complete server log contained zero
+  Python tracebacks. All six Debian fixture profiles are now qualified.
+  Actual consumer deployments, filesystems and configuration remain to
+  be qualified. See docs/uwsgi-qualification.md.
+- Debian source format was verified by constructing and extracting a
+  3.0 (quilt) source package. The Debian 13 dh-python 6.20250414 pybuild
+  PEP 517 build, test and staged-install phases passed in an isolated
+  Python 3.13.5 environment using setuptools 78.1.1 (89 tests, including
+  TW2 and Gevent). Tests passed with a simulated regular tgext parent
+  masking the namespace. Staging contained all 275 runtime resources
+  including 251 unchanged upstream assets and 12 separate license notices,
+  and no test bootstrap or development tools. A full signed .deb/source
+  build against the actual maintainer APT packages and installed-package
+  autopkgtests remain to be run on Debian 13.
 
 ## Development workflow
 

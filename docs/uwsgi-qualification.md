@@ -144,6 +144,14 @@ six local uWSGI 2.0.28 profiles passed with zero server tracebacks.
 
 The updated driver checks request-local identity and the final server
 log so a post-response cleanup error cannot be mistaken for a success.
-Repeat the Gevent profile on the maintainer's Debian packages. Qualify
-actual consumer applications, their storage filesystem and site-specific
-uWSGI/NGINX settings, including busyness/Emperor as applicable.
+The maintainer repeated the corrected Gevent profile on uWSGI
+2.0.28-debian, Python 3.13.5 and Gevent 24.11.1. Both worker PIDs
+confirmed active monkey patching; request-local marker and overlap checks
+passed. One of 24 competing submissions was accepted, all 12 independent
+proofs passed, their replays and the final replay were rejected, and the
+complete server log contained zero Python tracebacks. The six Debian
+fixture profiles are now qualified.
+
+Qualify actual consumer applications, their storage filesystem and
+site-specific uWSGI/NGINX settings, including busyness/Emperor as
+applicable.
