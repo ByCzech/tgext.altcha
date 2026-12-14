@@ -47,12 +47,15 @@ class BenchmarkTests(unittest.TestCase):
             self.assertEqual(
                 {path.name for path in output.iterdir()},
                 {"manifest.json", "index.html", "browser.mjs", "runner.mjs", "widget.js",
-                 "ALTCHA-LICENSE.txt", "ALTCHA-UPSTREAM", "tgext.altcha-LICENSE"},
+                 "ALTCHA-LICENSE.txt", "ALTCHA-UPSTREAM", "ALTCHA-NOTICES", "tgext.altcha-LICENSE"},
             )
             self.assertEqual((output / "ALTCHA-LICENSE.txt").read_bytes(),
                              (ASSETS / "altcha/LICENSE.txt").read_bytes())
             self.assertEqual((output / "ALTCHA-UPSTREAM").read_bytes(),
                              (ASSETS / "altcha/UPSTREAM").read_bytes())
+            for notice in (ASSETS / "altcha-notices").iterdir():
+                self.assertEqual((output / "ALTCHA-NOTICES" / notice.name).read_bytes(),
+                                 notice.read_bytes())
             with self.assertRaises(FileExistsError):
                 self.generate(output)
 

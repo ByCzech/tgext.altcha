@@ -127,6 +127,7 @@ def generate(output, *, algorithm, costs, work, samples, server_samples):
     shutil.copyfile(ASSETS / "altcha/main/altcha.i18n.min.js", output / "widget.js")
     shutil.copyfile(ASSETS / "altcha/LICENSE.txt", output / "ALTCHA-LICENSE.txt")
     shutil.copyfile(ASSETS / "altcha/UPSTREAM", output / "ALTCHA-UPSTREAM")
+    shutil.copytree(ASSETS / "altcha-notices", output / "ALTCHA-NOTICES")
     shutil.copyfile(HERE.parent / "LICENSE", output / "tgext.altcha-LICENSE")
     print(f"Wrote {len(cases)} measured cases to {output}")
     return manifest
