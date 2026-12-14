@@ -45,6 +45,21 @@ def available_port():
         return sock.getsockname()[1]
 
 
+def check_request_marker(response, expected):
+    require(response.get("marker_before") == expected
+            and response.get("marker_after") == expected,
+            "TG2 request-local context changed across overlapping requests")
+    return response
+
+
+def count_server_tracebacks(log_path):
+    # Registry cleanup can fail after HTTP headers and body were sent.
+    # A successful HTTP response therefore cannot qualify the deployment
+    # if the real server logged a Python traceback.
+    with log_path.open(encoding="utf-8", errors="replace") as log:
+        return sum("Traceback (most recent call last):" in line for line in log)
+
+
 class Client:
     def __init__(self, port, token):
         self.port = port
@@ -74,10 +89,14 @@ class Client:
         return altcha.Payload(challenge, solution).to_base64()
 
     def submit(self, payload, delay=0.05):
-        return self.request("/submit", {"payload": payload, "delay": delay})
+        marker = secrets.token_hex(12)
+        response = self.request("/submit", {"payload": payload, "delay": delay, "marker": marker})
+        return check_request_marker(response, marker)
 
     def probe(self, delay=0):
-        return self.request("/probe?" + urlencode({"delay": delay}))
+        marker = secrets.token_hex(12)
+        response = self.request("/probe?" + urlencode({"delay": delay, "marker": marker}))
+        return check_request_marker(response, marker)
 
 
 def burst(items, function):
@@ -277,6 +296,7 @@ def main():
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=False)
     report = {"profile": args.profile, "python": sys.version, "status": "failed"}
+    log_path = args.output / "uwsgi.log"
     try:
         with TemporaryDirectory(prefix="altcha-uwsgi-") as directory:
             token = secrets.token_hex(32)
@@ -301,16 +321,21 @@ def main():
             command.extend(PROFILES[args.profile])
             report["command"] = shlex.join(command)
             client = Client(port, token)
-            with launch(command, env, args.output / "uwsgi.log") as proc:
+            with launch(command, env, log_path) as proc:
                 initial = wait_for(lambda: client.request("/"), 30, "test application", proc)
                 check_identity([initial])
                 report["startup"] = initial
                 check_profile(client, args.profile, report, stats_port)
+            report["server_tracebacks"] = count_server_tracebacks(log_path)
+            require(report["server_tracebacks"] == 0,
+                    f"uWSGI logged {report['server_tracebacks']} Python traceback(s)")
             report["status"] = "passed"
     except Exception as exc:
         report["error"] = str(exc)
         print(f"Qualification failed: {exc}", file=sys.stderr)
     finally:
+        if log_path.is_file():
+            report["server_tracebacks"] = count_server_tracebacks(log_path)
         (args.output / "report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(f"uWSGI {args.profile}: {report['status']}; reports in {args.output}")
     return 0 if report["status"] == "passed" else 1
